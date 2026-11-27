@@ -1,12 +1,16 @@
 ---
 name: pretty-html
-description: Make a dark-mode, self-contained HTML report about whatever the operator names (findings, a comparison, research, a run summary, a design walkthrough), and open it in Chrome. Optional annotate mode lets the operator attach notes to any block and export them back, a report can carry a playable sandbox for trying and tuning game designs by feel, and a balance matrix compares many things on shared numbers with sliders whose changes export back. Use when the operator runs /pretty-html or asks for a "pretty HTML report", "dark mode page" or "HTML summary", or wants to try, fly, play or tune a game design in the browser before writing code, or to compare and rebalance the stats of many enemies, weapons or items.
+description: Make a dark-mode, self-contained HTML report about whatever the operator names (findings, a comparison, research, a run summary, a design walkthrough), and open it in Chrome. Optional annotate mode lets the operator attach notes to any block and export them back, a report can carry a playable sandbox for trying and tuning game designs by feel, and a balance matrix compares many things on shared numbers with sliders whose changes export back. Use when the operator runs /pretty-html or asks for a "pretty HTML report", "dark mode page" or "HTML summary", or wants to try, fly, play or tune a game design in the browser before writing code, or to compare and rebalance the stats of many enemies, weapons or items, or to plan where to place things across many level maps before editing them.
 argument-hint: "<what the report is about> [annotate] [no-open]"
 ---
 
 # /pretty-html
 
 One HTML file the operator can read at a glance and keep. The topic comes from `$ARGUMENTS`.
+
+## Project extensions
+
+Before building, check the repo root (`git rev-parse --show-toplevel`) for `.agents/tol/pretty-html/README.md`. When it exists, read it first. It names the project's committed designs, configurations, data sources and scripts, and its steps fill in or replace the generic ones below. Paths in it are relative to that folder.
 
 ## Content
 
@@ -49,9 +53,19 @@ Before handing it over: `node --check` the extracted script, run the `#selftest`
 
 When the operator wants to compare or tune many things on shared numbers (enemies, weapons, items), build from `${CLAUDE_SKILL_DIR}/assets/balance-matrix.html` instead of the base. Each row is a thing and each column a shared stat. Every bar is scaled to its column's maximum and coloured on a blue-to-yellow ramp. With **Edit** on, each cell becomes a slider: the bars rescale live, formula columns recompute, and **Export** downloads `<slug>-changes.json`, listing each changed source field with its from and to values. The data contract is in the comment at the top of the file.
 
-- Read the values from the live source of truth (for Unity, the open Editor through `unity command eval`), not by parsing asset files.
+- Read the values from the live source of truth (for Unity, the open Editor), not by parsing asset files.
 - Tie every slider to a real field. Use `toField` when the column shows something else (a cooldown shown as a rate is `1 / x`), and a `formula` column for anything computed from several fields (damage per second). A cell without `field` is shown with no slider.
 - Then read the newest `~/Downloads/<slug>-changes*.json`, apply it, read the source back and compare every field with the export before reporting it done. Run the project's tests too: a balance pass breaks tests that assert tuned values.
+
+## Placement map
+
+When the operator wants to place or tweak things across many level maps, make one page with every map before touching a level. The operator edits on the page, and the levels are changed from its export. The tools are in `${CLAUDE_SKILL_DIR}/assets/level-map/`. The project supplies the extract and apply steps, usually through its extensions folder.
+
+1. **Extract** the levels to `data.json`: `kinds` (each with `id`, `label`, `color`, optional `readOnly`, editable `fields` and per-shape `prefabs`, and a `sample` hook name), `levels` (each with `name`, `category`, `paths` of wall polygons in world space where path 0 is the outer frame, and `items` with a stable `id`, `kind`, `shape` and `values`), and optional `title`, `mainCategory` (other categories draw as minor tiles), `about` (HTML lines) and per-level `proposal`.
+2. **Page**: `python ${CLAUDE_SKILL_DIR}/assets/level-map/inline_data.py level-map.html data.json out.html [hook.js ...]`. A hook registers `SAMPLES.<name> = (ctx, item, index, view) => ...` to draw a kind. **Export JSON** lists only the changes per level: `update` (id, each changed value as `from` and `to`), `delete` (id), `add` (kind, shape, values).
+3. **Self-test**: build a copy with `selftest.js` as the last hook, run headless Chrome with `--dump-dom`, and read the last `pre#selftest` block. Screenshot the overview and one editor (`out.html#<level>`) before handing it over.
+4. **Apply** the export, skipping and reporting any id not found or any `from` value the level no longer has.
+5. **Read back**: extract again and run `verify_changes.py <before> <changes> <after>`. It prints every mismatch and the count. Then run the project's tests.
 
 ## Open
 

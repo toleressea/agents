@@ -15,7 +15,7 @@ Update later with `/plugin marketplace update toleressea`.
 
 | Skill | What it does |
 |---|---|
-| `/tol:pretty-html` | Dark-mode, self-contained HTML reports. Optional annotate mode, playable game-design sandbox, balance matrix. |
+| `/tol:pretty-html` | Dark-mode, self-contained HTML reports. Optional annotate mode, playable game-design sandbox, balance matrix, level placement map. Reads project extensions from `.agents/tol/pretty-html/` in the repo. |
 | `/tol:watch-session` | Watch another Claude Code session live, verify its claims, and collect findings on a live page. |
 | `/tol:model-routing` | Weekly evidence-based refresh of which Claude model and effort to use for which work. Writes `~/.agents/model-routing.md`. |
 | `/tol:claude-artifacts` | Work with Claude Docs artifacts from Zed or another ACP host. |

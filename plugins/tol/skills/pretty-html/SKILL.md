@@ -1,7 +1,7 @@
 ---
 name: pretty-html
-description: Make a dark-mode, self-contained HTML report about whatever the operator names (findings, a comparison, research, a run summary, a design walkthrough), and open it in Chrome. Optional annotate mode lets the operator attach notes to any block and export them back, a report can carry a playable sandbox for trying and tuning game designs by feel, and a balance matrix compares many things on shared numbers with sliders whose changes export back. Use when the operator runs /pretty-html or asks for a "pretty HTML report", "dark mode page" or "HTML summary", or wants to try, fly, play or tune a game design in the browser before writing code, or to compare and rebalance the stats of many enemies, weapons or items, or to plan where to place things across many level maps before editing them.
-argument-hint: "<what the report is about> [annotate] [no-open]"
+description: Make a dark-mode, self-contained HTML report about whatever the operator names (findings, a comparison, research, a run summary, a design walkthrough), and open it in Chrome, or serve it on the LAN for a phone. Optional annotate mode lets the operator attach notes to any block and export them back, a report can carry a playable sandbox for trying and tuning game designs by feel, and a balance matrix compares many things on shared numbers with sliders whose changes export back. Use when the operator runs /pretty-html or asks for a "pretty HTML report", "dark mode page" or "HTML summary", or wants to try, fly, play or tune a game design in the browser before writing code, or to compare and rebalance the stats of many enemies, weapons or items, or to plan where to place things across many level maps before editing them.
+argument-hint: "<what the report is about> [annotate] [file|lan] [no-open]"
 ---
 
 # /pretty-html
@@ -19,6 +19,7 @@ Before building, check the repo root (`git rev-parse --show-toplevel`) for `.age
 - Organize by what the reader decides or checks, not by the order you found things.
 - Follow the operator's writing rules (CLAUDE.md) in every line.
 - For a chart, load the `dataviz` skill first.
+- When the operator has to choose (tiers, options, answers to open questions), make each choice clickable on the page with the guess preselected, keep the picks in `localStorage`, and add **Export JSON**. Then read the newest `~/Downloads/<slug>*.json`.
 
 ## Build
 
@@ -26,6 +27,8 @@ Before building, check the repo root (`git rev-parse --show-toplevel`) for `.age
 - HTML-escape `&`, `<`, `>` and `"` in all quoted or gathered text (logs, transcript lines, code) before you insert it. Put code in `<pre><code>` after escaping.
 - One file, no external requests: inline styles and scripts, embed small images as data URIs.
 - Keep the footer line.
+- Wrap any table wider than a phone in `<div class="wide">`, so it scrolls sideways instead of the page.
+- Before handing it over: `node --check` the extracted script when the page has one, and screenshot it headless (`chrome --headless=new --window-size=1200,2400 --screenshot=<png> <url>`) to check the layout.
 - Save to `~/.agents/reports/<slug>.html`, unless the operator names another place. An existing file with that name is overwritten only when it is this report's earlier version.
 
 ## Annotate mode
@@ -53,7 +56,7 @@ Before handing it over: `node --check` the extracted script, run the `#selftest`
 
 When the operator wants to compare or tune many things on shared numbers (enemies, weapons, items), build from `${CLAUDE_SKILL_DIR}/assets/balance-matrix.html` instead of the base. Each row is a thing and each column a shared stat. Every bar is scaled to its column's maximum and coloured on a blue-to-yellow ramp. With **Edit** on, each cell becomes a slider: the bars rescale live, formula columns recompute, and **Export** downloads `<slug>-changes.json`, listing each changed source field with its from and to values. The data contract is in the comment at the top of the file.
 
-- Read the values from the live source of truth (for Unity, the open Editor), not by parsing asset files.
+- Read the values from the live source of truth (for Unity, the open Editor), not by parsing asset files. When that source is down, parse the files and say so on the page next to the data.
 - Tie every slider to a real field. Use `toField` when the column shows something else (a cooldown shown as a rate is `1 / x`), and a `formula` column for anything computed from several fields (damage per second). A cell without `field` is shown with no slider.
 - Then read the newest `~/Downloads/<slug>-changes*.json`, apply it, read the source back and compare every field with the export before reporting it done. Run the project's tests too: a balance pass breaks tests that assert tuned values.
 
@@ -69,6 +72,17 @@ When the operator wants to place or tweak things across many level maps, make on
 
 ## Open
 
-Unless `$ARGUMENTS` contains `no-open`, open it in Chrome. On Windows: `Start-Process chrome '<file>'`, or with the full path `C:\Program Files (x86)\Google\Chrome\Application\chrome.exe` if `chrome` does not resolve. On macOS: `open -a "Google Chrome" '<file>' || open '<file>'`. On Linux: `google-chrome '<file>'`, or `xdg-open '<file>'` for the default browser. Give the operator the path as a `file:///` URL too.
+`$ARGUMENTS` picks the delivery: `file` (the default) or `lan`. `no-open` skips the browser in either mode.
+
+**file**: open it in Chrome. On Windows: `Start-Process chrome '<file>'`, or with the full path `C:\Program Files (x86)\Google\Chrome\Application\chrome.exe` if `chrome` does not resolve. On macOS: `open -a "Google Chrome" '<file>' || open '<file>'`. On Linux: `google-chrome '<file>'`, or `xdg-open '<file>'` for the default browser. Give the operator the path as a `file:///` URL too.
+
+**lan**: serve the reports folder so a phone on the same network can open it.
+
+1. Reuse a server already listening on port 8765. Else start one detached, so it outlives the session: `python -m http.server 8765 --bind 0.0.0.0 --directory ~/.agents/reports` (Windows: `Start-Process -WindowStyle Hidden python -ArgumentList '-m','http.server','8765','--bind','0.0.0.0','--directory',"$env:USERPROFILE\.agents\reports"`).
+2. Find the LAN address (Windows: the DHCP IPv4 from `Get-NetIPAddress`, macOS: `ipconfig getifaddr en0`, Linux: `hostname -I`). Check that `http://<ip>:8765/<slug>.html` answers 200, then open it in Chrome and give the operator that URL.
+3. The server shows every report in the folder to anyone on the network. Say so once, with the process id that stops it.
+4. If the phone can't load the page, the usual cause is the firewall for the network's profile (Windows often marks a home network Public). Report the profile and the python inbound rules. Never change a firewall rule or network profile without asking.
+
+An Export button downloads on the device that presses it. Pressed on a phone, the file lands on the phone, not in `~/Downloads`, so say that when the page has one.
 
 🤖 Generated with stochastic optimism by clankers 🤖

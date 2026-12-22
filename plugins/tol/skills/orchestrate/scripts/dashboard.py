@@ -32,7 +32,9 @@ def is_merged(state, sha, cache):
         return cache[key][0]
     try:
         cmd = ["git", "merge-base", "--is-ancestor", sha, base]
-        done = subprocess.run(cmd, cwd=repo, capture_output=True, timeout=10)
+        done = subprocess.run(
+            cmd, check=False, cwd=repo, capture_output=True, timeout=10
+        )
         merged = done.returncode == 0
     except (OSError, subprocess.SubprocessError):
         merged = False
@@ -78,7 +80,9 @@ def make_server(root, port=0):
                 page = PAGE.read_text(encoding="utf-8")
                 return self.reply(200, page, "text/html; charset=utf-8")
             if self.path == "/runs":
-                return self.reply(200, json.dumps(runs(root, cache)), "application/json")
+                return self.reply(
+                    200, json.dumps(runs(root, cache)), "application/json"
+                )
             self.reply(404, "", "text/plain")
 
         def reply(self, code, body, kind):
@@ -109,7 +113,10 @@ def start(root):
     if not (live := running(root)):
         # detached, so the page outlives the agent's shell
         flags = (
-            {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+            {
+                "creationflags": subprocess.CREATE_NO_WINDOW
+                | subprocess.CREATE_NEW_PROCESS_GROUP
+            }
             if os.name == "nt"
             else {"start_new_session": True}
         )

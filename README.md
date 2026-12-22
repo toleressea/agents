@@ -40,32 +40,18 @@ and takes each one through its phases:
 
 | Phase | Default |
 |---|---|
-| `requirements` | Items with checkable results and a risk level |
+| `requirements` | Items with checkable results, agreed with you |
 | `design` | A short design in the repo |
 | `implement` | A fresh agent, one commit per change |
 | `review` | `tol:review` |
 | `test` | `tol:test`, with evidence from the running product |
 
-**People decide where the risk is.** Each item is rated low, medium or high, and the rating
-sets where the run waits for you:
+You settle the scope with it once. After your go it runs on its own, and stops only for
+possible data loss, a new dependency, a deleted test, or work outside the scope. To approve
+designs too, add one line: `gates = ["requirements", "design"]`. It never merges. You do.
 
-```toml
-[gates]
-low = []
-medium = ["requirements"]
-high = ["requirements", "design"]
-```
-
-Some things always stop the run: possible data loss, a new dependency, a deleted test, a push
-or a deploy. It never merges. You do.
-
-**Every run leaves a record.** One JSON file, outside the repo, holds the request word for
-word, each decision with its reason and who made it, the review findings, and the evidence
-for each check.
-
-**How you follow along is a step too.** By default the skill talks to you in the session,
-takes questions one at a time, and shows mockups and screenshots. Bind `status` to another
-skill if you prefer a dashboard, a chat channel or an issue tracker.
+Each run leaves one JSON file with your request, every decision with its reason and who made
+it, the review findings, and the evidence for each check.
 
 Change a phase, or add one, in your repo:
 
@@ -84,8 +70,8 @@ instructions = "one line per change users can see"
 
 - **Layers.** Shipped defaults, then `~/.agents/config/tol/<skill>.toml` for you, then
   `.agents/config/tol/<skill>.toml` for the repo, then `key=value` for one run.
-- **You can see it.** A run starts by listing the settings you changed. `/tol:orchestrate dry-run`
-  prints every setting and the layer it came from.
+- **You can see it.** `/tol:orchestrate dry-run` prints every setting and the layer it came
+  from.
 - **It fails loudly.** An unknown key or a missing skill stops the run. It never falls back
   to a default without telling you.
 

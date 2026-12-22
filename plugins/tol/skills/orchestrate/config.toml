@@ -16,42 +16,30 @@ workspace = "one branch named orch/<run>, items one after another. Use a git wor
 # where an approved design is saved, relative to the repo root
 design_dir = "docs/specs"
 
+# phases that wait for the user before the next one starts. After them, the run asks nothing
+# unless something under `stops` comes up. A repo can add "design".
+gates = ["requirements"]
+
 # top-level keys above, tables below: in TOML a key after a [table] header belongs to it
 
-# how the user follows the run and answers questions. Bind it to a skill to use something
-# else: a dashboard, a chat channel, an issue tracker. The record in state.json stays the same.
-# input: the change since the last update, and the open questions.
-# done-when: the user could say where the run stands and what it needs from them.
+# how the user follows the run and answers questions. Bind a skill here for something else,
+# such as a dashboard or a chat channel.
 [status]
-instructions = "talk in this session. One short line when an item changes phase. Take open questions one at a time, the one that holds up the most work first, each with your suggestion. Show visual work as a picture: a mockup before it is built, a screenshot after"
+instructions = "talk in this session, one open question at a time, with mockups and screenshots for visual work"
 
-# a gate is a phase that waits for the user's yes before the next phase starts.
-# each item gets the gates of its risk level. [] means no gate, only the merge.
-[gates]
-low = []
-medium = ["requirements"]
-high = ["requirements", "design"]
-
-# how to rate an item. The highest match wins, and doubt rounds up.
-[risk]
-low = "small, easy to undo, inside existing patterns, covered by tests"
-medium = "new behavior users see, or a change across several modules"
-high = "data or schema, auth, money, privacy, public content, a published interface, or hard to undo"
-
-# these stop the item at any phase and any risk level.
+# these stop one item and leave the others running.
 [stops]
-when = "possible data loss, a new third-party dependency, a deleted test, a secret, a push, deploy or message to other people, or work outside the agreed scope"
+when = "possible data loss, a new third-party dependency, a deleted test, or work outside the agreed scope"
 
 # every phase binds `skill`, `instructions`, or both (instructions then steer the skill).
 
-# input: the user's request. done-when: every item has a checkable result and a risk level.
-# output: per item: title, acceptance checks, risk with its reason, open questions.
+# input: the user's request. done-when: the user said go on the agreed scope.
+# output: per item: title, acceptance checks, decisions.
 [phases.requirements]
-instructions = "read the code each item touches first. Split the request into items of one behavior each. Ask only what the code and the request cannot answer"
+instructions = "read the code each item touches first. Split the request into items of one behavior each. Ask only what the code and the request cannot answer. Offer a mockup for visual items"
 
 # input: the agreed item. done-when: another agent could build it without asking.
 # output: a short design in design_dir, or `none` with the reason for a small item.
-# visual work also needs a mockup the user can look at.
 [phases.design]
 instructions = "compare at least two approaches and pick the simplest one that passes the acceptance checks. Verify each claim about existing code by reading that code"
 

@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Take a request from idea to reviewed, tested commits. Splits it into items, rates the risk of each, asks the user only at the gates that risk calls for, then runs requirements, design, implement, review and test with agents, and keeps a permanent record of what was done, why, and who decided. Every phase is bound to a skill or to plain instructions, per user, per repo, or per run. Run only when the user invokes /orchestrate.
+description: Take a request from idea to reviewed, tested commits. Settles the scope with the user once, then runs design, implement, review and test with agents, and keeps a permanent record of what was done, why, and who decided. Every phase is bound to a skill or to plain instructions, per user, per repo, or per run. Run only when the user invokes /orchestrate.
 argument-hint: "[dry-run] [key=value ...] <what to build or fix>"
 disable-model-invocation: true
 shell: bash
@@ -34,15 +34,11 @@ your context stays small enough to last the whole run, and nobody reviews their 
 
 ## 2. Requirements, for all items at once
 
-Run the `requirements` phase, then rate each item with `risk` and give it the gates of that
-level. Show the user one table: item, acceptance checks, risk and reason, gates. Then take
-the open questions the way `status` says.
+Run the `requirements` phase with the user, following `status`. Settle everything you can
+here, because this is the phase where they are present. Then show the items with their
+acceptance checks and get their go. After that, own the run.
 
-- If any item has a `requirements` gate, wait for the answer. Items without that gate and
-  without an open question can start.
-- The user may raise or lower a risk level. You may only raise it.
-- Nobody there to answer (a headless run): save the state, end your turn with every open
-  question and your suggestion for each, and continue when the session is resumed. Never answer a gate yourself.
+In a headless run, save the state and end your turn with the open questions.
 
 ## 3. Run each item
 
@@ -55,12 +51,11 @@ Set up `workspace`, then take the item through the rest of `order`.
 
 - Give each agent only what it cannot find: the branch, the item, its acceptance checks, the
   settled decisions, the design path, and the slot's binding.
-- **Gate:** after a gated phase, show its output the way `status` says, set `blocked_on` and wait. Keep other items
-  moving. A yes covers only what you showed.
+- **Gate:** after a phase listed in `gates`, show its output, set `blocked_on` and wait.
+  Keep other items moving.
 - **Findings:** check each one against the code before you act on it, since reviewers are
   wrong at times. Send accepted findings to an agent to fix, then run review and test again
   on what changed. After `rounds`, stop and list what is open.
-- **A failed test is never closed by changing the check.** Fix the product, or ask the user.
 - **`stops`** pause the item at any time.
 - **A choice the scope did not settle:** take the smaller, reversible option and record it in
   `decisions` with `by: "orchestrator"`. Use `by: "user"` only for what the user really said.
@@ -82,7 +77,7 @@ and check whether each agent marked in `now` still runs before you dispatch agai
 ## state.json
 
 You are its only writer. Update it at every phase change, dispatch, result, question and
-answer. Record the reason with each decision, so the file explains the run a year from now.
+answer.
 
 ```json
 {
@@ -98,7 +93,6 @@ answer. Record the reason with each decision, so the file explains the run a yea
   "questions": [{"at": "", "question": "", "blocking": "<item id>", "status": "open|answered", "answer": ""}],
   "items": [{
     "id": "csv-export", "title": "Export the table as CSV",
-    "risk": "low|medium|high", "risk_why": "", "gates": ["requirements"],
     "phase": "a phase in flow, or ready", "skipped": ["design"],
     "now": "what an agent is doing, empty when none is",
     "blocked_on": "what the user must answer, empty when nothing",

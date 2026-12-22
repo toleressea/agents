@@ -11,9 +11,8 @@ shipped, user, and repo layers, already merged by `bin/layers.py`. Do not re-mer
      the docs lens", "verify twice"). Anything else is a behavior note: list it on its
      own line and leave every key at its resolved value.
    - `dry-run` is not config: it means stop after step 3.
-3. Before any work, print the config keys that do not come from `shipped`: one line per key
-   with its source (`user`, `repo`, `invocation`). `dry-run` prints every key. Free-text
-   requests get their own line.
+3. Print the effective config before any work: one line per key with its source
+   (`shipped`, `user`, `repo`, `invocation`). Free-text requests get their own line.
 4. A slot binding has `skill`, `instructions`, or both.
    - `skill` only: invoke that skill for the slot.
    - `instructions` only: do the slot yourself, following them.

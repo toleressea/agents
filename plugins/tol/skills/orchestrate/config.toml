@@ -18,6 +18,13 @@ design_dir = "docs/specs"
 
 # top-level keys above, tables below: in TOML a key after a [table] header belongs to it
 
+# how the user follows the run and answers questions. Bind it to a skill to use something
+# else: a dashboard, a chat channel, an issue tracker. The record in state.json stays the same.
+# input: the change since the last update, and the open questions.
+# done-when: the user could say where the run stands and what it needs from them.
+[status]
+instructions = "talk in this session. One short line when an item changes phase. Take open questions one at a time, the one that holds up the most work first, each with your suggestion. Show visual work as a picture: a mockup before it is built, a screenshot after"
+
 # a gate is a phase that waits for the user's yes before the next phase starts.
 # each item gets the gates of its risk level. [] means no gate, only the merge.
 [gates]
@@ -44,6 +51,7 @@ instructions = "read the code each item touches first. Split the request into it
 
 # input: the agreed item. done-when: another agent could build it without asking.
 # output: a short design in design_dir, or `none` with the reason for a small item.
+# visual work also needs a mockup the user can look at.
 [phases.design]
 instructions = "compare at least two approaches and pick the simplest one that passes the acceptance checks. Verify each claim about existing code by reading that code"
 

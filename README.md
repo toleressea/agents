@@ -59,8 +59,13 @@ high = ["requirements", "design"]
 Some things always stop the run: possible data loss, a new dependency, a deleted test, a push
 or a deploy. It never merges. You do.
 
-A local dashboard shows what needs you, what is running, the decisions made without you, and
-the evidence for each check.
+**Every run leaves a record.** One JSON file, outside the repo, holds the request word for
+word, each decision with its reason and who made it, the review findings, and the evidence
+for each check.
+
+**How you follow along is a step too.** By default the skill talks to you in the session,
+takes questions one at a time, and shows mockups and screenshots. Bind `status` to another
+skill if you prefer a dashboard, a chat channel or an issue tracker.
 
 Change a phase, or add one, in your repo:
 
@@ -79,8 +84,8 @@ instructions = "one line per change users can see"
 
 - **Layers.** Shipped defaults, then `~/.agents/config/tol/<skill>.toml` for you, then
   `.agents/config/tol/<skill>.toml` for the repo, then `key=value` for one run.
-- **You can see it.** `/tol:orchestrate dry-run` prints every setting and the layer it came
-  from.
+- **You can see it.** A run starts by listing the settings you changed. `/tol:orchestrate dry-run`
+  prints every setting and the layer it came from.
 - **It fails loudly.** An unknown key or a missing skill stops the run. It never falls back
   to a default without telling you.
 

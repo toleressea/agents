@@ -1,0 +1,65 @@
+# tol:orchestrate shipped defaults. Override in ~/.agents/config/tol/orchestrate.toml (user)
+# or <repo>/.agents/config/tol/orchestrate.toml (repo). See conventions/composable.md.
+
+# tables under these keys accept new entries (a repo can add a `docs` or `deploy` phase)
+extensible = ["phases"]
+
+# phases run in this order for each item. A repo that adds a phase lists it here.
+order = ["requirements", "design", "implement", "review", "test"]
+
+# review and test repeat on the fixes, up to this many times. What is left goes to the user.
+rounds = 3
+
+# where the work happens. The user merges, always.
+workspace = "one branch named orch/<run>, items one after another. Use a git worktree per group of items only when the user asks for parallel work"
+
+# where an approved design is saved, relative to the repo root
+design_dir = "docs/specs"
+
+# top-level keys above, tables below: in TOML a key after a [table] header belongs to it
+
+# a gate is a phase that waits for the user's yes before the next phase starts.
+# each item gets the gates of its risk level. [] means no gate, only the merge.
+[gates]
+low = []
+medium = ["requirements"]
+high = ["requirements", "design"]
+
+# how to rate an item. The highest match wins, and doubt rounds up.
+[risk]
+low = "small, easy to undo, inside existing patterns, covered by tests"
+medium = "new behavior users see, or a change across several modules"
+high = "data or schema, auth, money, privacy, public content, a published interface, or hard to undo"
+
+# these stop the item at any phase and any risk level.
+[stops]
+when = "possible data loss, a new third-party dependency, a deleted test, a secret, a push, deploy or message to other people, or work outside the agreed scope"
+
+# every phase binds `skill`, `instructions`, or both (instructions then steer the skill).
+
+# input: the user's request. done-when: every item has a checkable result and a risk level.
+# output: per item: title, acceptance checks, risk with its reason, open questions.
+[phases.requirements]
+instructions = "read the code each item touches first. Split the request into items of one behavior each. Ask only what the code and the request cannot answer"
+
+# input: the agreed item. done-when: another agent could build it without asking.
+# output: a short design in design_dir, or `none` with the reason for a small item.
+[phases.design]
+instructions = "compare at least two approaches and pick the simplest one that passes the acceptance checks. Verify each claim about existing code by reading that code"
+
+# input: the item and its design. done-when: the change is committed on the run's branch.
+# output: commits, decisions made, assumptions.
+[phases.implement]
+instructions = "follow the repo's agent instructions. Write the test first where there is logic. One commit per discrete change"
+
+# input: the item's commits. done-when: every finding is fixed, or skipped with a reason.
+# output: findings with file:line, severity, and what was done.
+[phases.review]
+skill = "tol:review"
+instructions = "scope is exactly the item's commits. fix=off, the orchestrator owns the fixes"
+
+# input: the item's commits and acceptance checks. done-when: each check has evidence.
+# output: each acceptance check as verified or failed, with evidence from the running product.
+[phases.test]
+skill = "tol:test"
+instructions = "prove each acceptance check in the running product, not only with unit tests. fix=off, the orchestrator owns the fixes"

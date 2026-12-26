@@ -23,6 +23,7 @@ Update later with `/plugin marketplace update toleressea`.
 | `/tol:review` | Review a change through configurable lenses, verify each finding, and report. |
 | `/tol:test` | Test a change through configurable stages: static, unit, integration, smoke, e2e. |
 | `/tol:yt-transcript` | Pull a YouTube transcript with yt-dlp, answer a prompt about it, and take follow-up questions. Needs `yt-dlp[default,curl-cffi]` and Node.js. |
+| `/tol:yt-summary <url> [instructions]` | One-page, no-scrollbar, dark-mode HTML summary of a YouTube video with its own design, timestamp links and a layout check in headless Chrome. Uses `yt-transcript`, `pretty-html` and the `frontend-design` plugin skill. |
 | `/tol:usage-loop` | Keep another skill or prompt running inside Claude plan usage caps: switch accounts, pause for a 5-hour reset, stop at the weekly cap. Needs `cswap`. |
 | `/tol:commit [all]` | Commit as one commit per discrete change. `commit` takes this session's changes, `commit all` every uncommitted change. |
 

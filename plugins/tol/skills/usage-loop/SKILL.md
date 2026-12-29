@@ -1,7 +1,7 @@
 ---
 name: usage-loop
 description: Use when a long or repeating agent run must stay inside Claude plan usage limits across several cswap-managed accounts, when another skill or prompt should keep running overnight or "until done" without hitting a 5-hour or weekly limit, or when the user sets usage caps such as "pause at 95% of the 5-hour limit" or "only use 60% of the weekly limit today". Also applies when /usage-loop is named inside another prompt.
-argument-hint: [--five-cap PCT] [--week-cap PCT|ACCOUNT=PCT] [--model NAME] [--no-wait] -- <skill or prompt>
+argument-hint: "[--five-cap PCT] [--week-cap PCT|ACCOUNT=PCT] [--model NAME] [--no-wait] -- <skill or prompt>"
 allowed-tools: Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/gate.py:*), Bash(cswap switch:*), Bash(sleep:*), Bash(git branch --show-current)
 ---
 

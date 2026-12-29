@@ -33,3 +33,7 @@ If the block above is missing (another agent, or the command did not run), read
    `apply`: fix, rerun the failed stage and every stage before it, up to `rounds` times.
 4. **Report.** A table: stage, result, command or method, evidence. Then one line:
    `tests: pass` only if no stage failed, else `tests: fail` with the first failure.
+
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons test <what happened>`. No lesson: skip this step.

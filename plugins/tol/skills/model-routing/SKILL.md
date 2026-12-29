@@ -45,4 +45,8 @@ Change `~/.claude/settings.json` only on strong evidence, and only these keys: `
 
 Append one line to `~/.agents/model-routing.log`: `<date> <what changed, or "no change">`. Then report the same in a few lines.
 
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons model-routing <what happened>`. No lesson: skip this step.
+
 🤖 Generated with stochastic optimism by clankers 🤖

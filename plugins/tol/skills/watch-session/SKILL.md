@@ -65,4 +65,8 @@ Commands below use `python3`. On Windows, use `python`.
 
 Edit it with Python's `json` module and write it whole: to a temp file in the same folder, then `os.replace` it over `findings.json`, so the page never reads half a file. The page reloads it every 2 s and shows the newest first, with a green outline on findings added since the page loaded.
 
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons watch-session <what happened>`. No lesson: skip this step.
+
 🤖 Generated with stochastic optimism by clankers 🤖

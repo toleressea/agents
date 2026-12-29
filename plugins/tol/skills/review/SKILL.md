@@ -35,3 +35,7 @@ If the block above is missing (another agent, or the command did not run), read
    rejected findings in one short line each so the user sees what was dropped.
 5. **Fix.** `off`: stop. `ask`: offer to fix the confirmed findings and wait.
    `apply`: fix them, then show the diff.
+
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons review <what happened>`. No lesson: skip this step.

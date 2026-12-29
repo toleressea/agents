@@ -63,4 +63,8 @@ When the operator asks for more pages, or a video has far more than one screen c
 
 A video that is too long for one screen still gets one page by default. Choose harder, and offer the deck in the reply.
 
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons yt-summary <what happened>`. No lesson: skip this step.
+
 🤖 Generated with stochastic optimism by clankers 🤖

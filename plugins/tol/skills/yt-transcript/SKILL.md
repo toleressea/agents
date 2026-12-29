@@ -23,3 +23,7 @@ Arguments: `$ARGUMENTS`
 
 - Auto-generated captions have no punctuation or speaker labels, and they get names and technical terms wrong. Quote them with care and say when a quote comes from auto-captions with a likely error.
 - The file holds only speech. It does not show what is on screen (slides, code, charts).
+
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons yt-transcript <what happened>`. No lesson: skip this step.

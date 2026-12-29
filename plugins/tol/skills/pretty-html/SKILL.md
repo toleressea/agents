@@ -85,4 +85,8 @@ When the operator wants to place or tweak things across many level maps, make on
 
 An Export button downloads on the device that presses it. Pressed on a phone, the file lands on the phone, not in `~/Downloads`, so say that when the page has one.
 
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons pretty-html <what happened>`. No lesson: skip this step.
+
 🤖 Generated with stochastic optimism by clankers 🤖

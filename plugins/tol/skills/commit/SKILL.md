@@ -20,3 +20,7 @@ Group changes into discrete commits: one logical change per commit, so each one 
 5. Show `git log --oneline` for the new commits and `git status --short` for what is left.
 
 Never push, amend, or touch the stash.
+
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons commit <what happened>`. No lesson: skip this step.

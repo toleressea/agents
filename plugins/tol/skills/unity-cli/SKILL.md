@@ -80,3 +80,7 @@ sleep 5
 unity command console        # read runtime errors
 unity command editor_stop
 ```
+
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons unity-cli <what happened>`. No lesson: skip this step.

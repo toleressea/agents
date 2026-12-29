@@ -13,4 +13,8 @@ description: Use when the operator asks for an "artifact", a doc, or hands over 
 - **Read the operator's edits** with `read(ref=<body node>, engine="prose", payload={"kind":"view","sinceRev":<last rev>})`. List comments with `query(object="utterance", payload={"under":{"object":"node","id":"<body id>"}})`.
 - **A claude.ai artifact link** is read with `read(ref={"object":"project","id":"<link>"})`, never web-fetched.
 
+## Lessons
+
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons claude-artifacts <what happened>`. No lesson: skip this step.
+
 🤖 Generated with stochastic optimism by clankers 🤖

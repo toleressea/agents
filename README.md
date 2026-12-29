@@ -102,6 +102,7 @@ outside auto mode.
 | `/tol:unity-cli` | Drives a running Unity Editor from the terminal. |
 | `/tol:commit [all]` | One commit per discrete change. |
 | `/tol:yt-transcript` | Pulls a YouTube transcript and answers questions about it. Needs `yt-dlp[default,curl-cffi]` and Node.js. |
+| `/tol:yt-summary <url> [instructions]` | Turns a YouTube video into a one-page HTML summary with timestamp links. Uses `yt-transcript`, `pretty-html` and the `frontend-design` plugin skill. |
 | `/tol:claude-artifacts` | Works with Claude Docs artifacts from Zed or another ACP host. |
 
 | Command | What it does |

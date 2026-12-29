@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  /* palette and fonts are blank on purpose: choose them for this video */
+  :root { color-scheme:dark; --bg:__BG__; --panel:__PANEL__; --line:__LINE__; --text:__TEXT__; --dim:__DIM__; --accent:__ACCENT__; --second:__SECOND__; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--text); font:clamp(12px,min(2.1vh,1.15vw),26px)/1.38 __BODY_FONT__; }
+  /* rows: header, hero, columns, footer. add an "auto" before the last one for a strip */
+  main { height:100vh; max-width:1840px; margin:0 auto; padding:2.2vh 2.4vw 1.2vh; display:grid; grid-template-rows:auto auto 1fr auto; gap:2vh; }
+  h1, h2 { font-family:__DISPLAY_FONT__; margin:0; }
+  h1 { font-size:clamp(22px,min(4.6vh,2.5vw),54px); line-height:1.08; }
+  h2 { font-size:clamp(15px,min(2.6vh,1.45vw),30px); line-height:1.15; margin-bottom:.8vh; }
+  p, ul, ol { margin:0; }
+  a { color:inherit; } :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .t { color:var(--dim); font-size:.8em; margin-left:.35em; text-decoration:none; white-space:nowrap; } .t:hover { text-decoration:underline; }
+  .head { display:flex; justify-content:space-between; align-items:end; gap:3vw; }
+  .lede, .src { color:var(--dim); } .src { text-align:right; white-space:nowrap; }
+  .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:2.4vw; min-height:0; }
+  .cols ul { list-style:none; padding:0; display:flex; flex-direction:column; gap:.8vh; }
+  footer { display:flex; justify-content:space-between; gap:2vw; color:var(--dim); font-size:.8em; }
+
+  /* the hero: say here what it shows */
+
+  @media (max-width:1050px), (max-height:600px) {
+    main { height:auto; grid-template-rows:none; }
+    .cols { grid-template-columns:1fr; }
+    .head, footer { flex-direction:column; align-items:start; } .src { text-align:left; white-space:normal; }
+  }
+</style></head>
+<body><main>
+  <header class="head">
+    <div>
+      <h1>__TITLE__</h1>
+      <p class="lede">__LEDE__</p>
+    </div>
+    <p class="src"><a href="__VIDEO_URL__">__CHANNEL_AND_LENGTH__</a><br>__VIDEO_TITLE__</p>
+  </header>
+
+  <section class="hero">__HERO__</section>
+
+  <div class="cols">
+    <section>
+      <h2>__HEADING__</h2>
+      <ul>
+        <li><strong>__POINT__</strong> __DETAIL__[[0:00]]</li>
+      </ul>
+    </section>
+  </div>
+
+  <footer>
+    <span>__SOURCE_NOTE__</span>
+    <span>🤖 Generated with stochastic optimism by clankers 🤖</span>
+  </footer>
+</main></body></html>

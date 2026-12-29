@@ -95,6 +95,7 @@ outside auto mode.
 |---|---|
 | `/tol:review` | Composite. Reviews a change through configurable lenses and verifies each finding. |
 | `/tol:test` | Composite. Tests a change in stages: static, unit, integration, smoke, e2e. |
+| `/tol:lessons <skill> <what happened>` | Composite. Records a lesson about a skill as a GitHub issue. The other skills call it, and [a daily review](#lessons) turns the issues into a PR. |
 | `/tol:watch-session` | Follows another Claude Code session live and checks its claims. |
 | `/tol:usage-loop` | Runs a long job inside a usage budget you set. Pauses at a cap and writes a handoff so the work can resume. Works across your own accounts with `cswap`. |
 | `/tol:model-routing` | Weekly refresh, from evidence, of which model and effort to use for which work. |
@@ -115,6 +116,21 @@ outside auto mode.
 so I clone this repo on each device and make `~/.claude/CLAUDE.md` one line:
 `@<path to clone>/global/CLAUDE.md`. It imports `~/.agents/model-routing.md`, which
 `/tol:model-routing` creates.
+
+## Lessons
+
+The skills improve from use. When a run shows that a skill is wrong or wasteful, the skill
+drafts an issue labelled `lesson` for this repo. You see the text before it is filed, because
+the repo is public.
+
+Once a day, the first new session starts a review in the background. It reads the open lessons
+that you wrote, closes duplicates, and opens one PR with the fixes. It never merges. It starts
+a paid Claude session only when there are new lessons and no lessons PR is open. It needs `git`,
+and `gh` signed in with push access to the repo. Without that access it does nothing. Logs are in
+`~/.agents/lessons/`.
+
+Turn it off with `daily = false` in `~/.agents/config/tol/lessons.toml`, or set `repo` there to
+your own fork.
 
 ## Develop
 

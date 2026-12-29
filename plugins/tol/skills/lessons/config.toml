@@ -1,0 +1,30 @@
+# tol:lessons shipped defaults. Override in ~/.agents/config/tol/lessons.toml (user)
+# or <repo>/.agents/config/tol/lessons.toml (repo). See conventions/composable.md.
+# The daily run reads the shipped and user layers only.
+
+# the GitHub repo that holds the skills and their lesson issues
+repo = "toleressea/agents"
+label = "lesson"
+
+# ask: show the issue and wait for approval. off: file it at once (the repo is public).
+confirm = "ask"
+
+# false: the session hook never starts the daily run
+daily = true
+model = "opus"
+effort = "medium"
+
+# input: what happened in the session. done-when: each candidate is kept or dropped.
+# output: a title and body for each kept lesson.
+[capture]
+instructions = "keep a lesson only if it would change a skill's text, config or scripts: a wrong or missing instruction, a wasted step, a tool failure with a known workaround, or an operator correction. Drop one-off mistakes and project facts"
+
+# input: all open lesson issues. done-when: every issue is grouped or stands alone.
+# output: duplicates, each with the issue to keep. The daily run takes instructions only.
+[triage]
+instructions = "two lessons are duplicates only when one fix resolves both. Keep the issue with the most detail"
+
+# input: the grouped lessons and a clone of the repo. done-when: each lesson is fixed or skipped with a reason.
+# output: edited files and the PR text. The daily run takes instructions only.
+[fix]
+instructions = "check each lesson against the current skill first. Make the smallest edit that would have prevented it, and prefer correcting or deleting text over adding it. Skip a lesson that is wrong, already fixed, or too vague"

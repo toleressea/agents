@@ -21,20 +21,35 @@ If the block above is missing (another agent, or the command did not run), read
 ## Steps
 
 1. **Scope.** Build the diff the `scope` slot describes. If it is empty, say so and stop.
-2. **Lenses.** Run every lens in the effective config.
+   Note its commits (base and head sha) and its list of files.
+2. **State before.** In the checkout under review, keep the output of `git rev-parse HEAD` and
+   `git status --porcelain --branch`. With uncommitted changes in scope, also keep
+   `git diff HEAD | git hash-object --stdin`, because status does not show a second edit.
+3. **Lenses.** Run every lens in the effective config.
    - `parallel = true` and at least `inline_below` changed lines: one subagent per lens, all in one message. Give each the
-     diff (or how to get it), the lens binding, and the output format below.
+     diff (or the exact commits and files), the lens binding, the output format below, and this rule:
+     change nothing in the checkout, and read other commits with `git show` and `git diff`,
+     never with `checkout`. Use an agent type without Edit and Write tools when there is one.
    - `parallel = false`, or fewer changed lines than `inline_below`: run the lenses in
      order yourself.
    - Each lens returns findings: `file:line | severity | claim | evidence`.
-     A lens with no findings says `none`.
-3. **Verify.** For each round in `verify.rounds`, give every finding to a fresh
+     A lens with no findings says `none`. It also returns the files of the diff it read, and
+     a lens skill that builds its own diff returns the commits it compared.
+   - Compare both with the scope. A lens that failed, has no skill, returned no list, missed a
+     file or read another diff is `error`, never `none`. Run it once more. If it fails
+     again, the round is an error.
+4. **Verify.** For each round in `verify.rounds`, give every finding to a fresh
    agent bound to the `verify` slot. It reads the code and returns
    `confirmed` or `rejected` with its reason. Drop rejected findings. Merge duplicates
    across lenses and keep the lens names.
-4. **Report.** Follow the `report` slot. Name the lens of each finding, and list
+5. **State after.** Run the commands of step 2 again. A difference makes the round an error.
+   Exception: another agent or the user works in the same checkout, the reviewed commits are still in the
+   branch, and no file in scope changed. Then the review is valid, and you report the difference.
+6. **Report.** First line: `review: done`, or `review: error` with the reason. An error is never a
+   clean review, also with no findings. Then each lens: `findings`, `none` or `error`, and the
+   number of files it read. Then follow the `report` slot. Name the lens of each finding, and list
    rejected findings in one short line each so the user sees what was dropped.
-5. **Fix.** `off`: stop. `ask`: offer to fix the confirmed findings and wait.
+7. **Fix.** `off`: stop. `ask`: offer to fix the confirmed findings and wait.
    `apply`: fix them, then show the diff.
 
 ## Lessons

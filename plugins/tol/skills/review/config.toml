@@ -26,7 +26,8 @@ fix = "ask"
 instructions = "the uncommitted changes plus commits not on the default branch"
 
 # input: the scope diff. done-when: the lens has read every changed hunk.
-# output: findings, each with file:line, severity (high|medium|low), claim, evidence.
+# output: findings, each with file:line, severity (high|medium|low), claim, evidence, or none.
+# also the files of the diff it read. a lens that cannot show them is an error, not none.
 # a lens binds `skill`, `instructions`, or both (instructions then steer the skill).
 [lenses.correctness]
 instructions = "bugs: wrong results, crashes, off-by-one, races, unhandled edge cases. For code that keeps state across calls, build your own table of states and transitions and check each one"

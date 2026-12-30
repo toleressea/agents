@@ -11,6 +11,11 @@ draft. You may write yes, ok, please or sure before it. Any other word or a ques
 line refuses it, and your last message with the code decides. The script looks for the message in the
 session's transcript, so an answer in a question dialog does not count.
 
+When a session used a `tol` skill and no lessons check followed, a hook asks the agent for it at the end
+of a turn. The agent then drafts a lesson, or replies `Lessons: none` or `Lessons: later` for a run that
+goes on. After `later` the hook asks again, at most every 30 minutes. It cannot ask when you close the
+session first.
+
 The replacement is a safety net, not a scanner. It knows common secret formats and no names of people
 or projects, and it cannot prove that you read the text, so read it before you approve. A refused
 draft stays in `~/.agents/lessons/drafts/`.
@@ -22,7 +27,7 @@ that you wrote, closes duplicates, and opens one pull request (PR) with the fixe
 decision for each lesson: fixed, duplicate, covered, declined or needs person. It never merges.
 
 - **Cost:** it starts a paid Claude session only when there is a new lesson, or a new comment by
-  you on an open one, and no lessons PR is open.
+  you on an open one. A lesson that an open lessons PR already decided is left out.
 - **Limits:** a review may change only `README.md`, `docs/`, and the plugin's commands and skills. It
   may not change its own scripts and config. The script refuses any other result before the commit.
 - **Access:** it needs `git`, and `gh` signed in with push access to the repo. Without that access

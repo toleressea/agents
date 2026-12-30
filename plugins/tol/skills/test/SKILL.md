@@ -70,4 +70,4 @@ If the block above is missing (another agent, or the command did not run), read
 
 ## Lessons
 
-When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons test <what happened>`. No lesson: skip this step.
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons test <what happened>`. No lesson: end the reply with the line `Lessons: none`.

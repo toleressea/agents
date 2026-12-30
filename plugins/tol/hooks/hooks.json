@@ -54,6 +54,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/lessons/scripts/remind.py\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

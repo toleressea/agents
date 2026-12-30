@@ -22,3 +22,5 @@ Add temporary debug logs to the files relevant to the problem under investigatio
 3. In hot paths (per-frame updates, tight loops), throttle: log at most every few seconds, or only the first N iterations.
 4. Log values, not just events: `ProcessDamage: target=<name>, amount=<n>, armor=<n>`, not `Processing damage`.
 5. Report the marker and the files you touched.
+
+When this run shows that this command is wrong, incomplete or wasteful, record it with the `tol:lessons` skill: `lessons temp-log-add <what happened>`. No lesson: end the reply with the line `Lessons: none`.

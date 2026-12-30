@@ -54,8 +54,12 @@ Set up `workspace`, then take the item through the rest of `order`.
 | `design`, `implement`, any phase a config layer added | One fresh agent. It reads [brief.md](brief.md) first |
 | `review`, `test` | You, when the slot is bound to a skill, because that skill starts its own agents. Otherwise one fresh agent that wrote none of the code |
 
-- Give each agent only what it cannot find: the branch, the item, its acceptance checks, the
-  settled decisions, the design path, and the slot's binding.
+- Give each agent only what it cannot find: the branch, the item, its acceptance checks with
+  ids, the settled decisions, the design path, the slot's binding, and its own result file in
+  the run folder.
+- Reports and remembered facts are claims. Check one before it goes into a prompt, or write
+  it as "find the cause of <symptom>". Run one existing test at a test location you name.
+- Parallel agents each get their own worktree, port, browser session and output folder.
 - **An approved prototype** is the source of truth. Give agents the prototype itself, not a
   summary. The design adds only what the prototype cannot show.
 - **A spec that replaces `design`:** before `implement`, have one agent check each statement

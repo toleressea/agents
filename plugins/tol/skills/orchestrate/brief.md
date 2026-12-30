@@ -1,6 +1,7 @@
 # Brief for every agent in an orchestrate run
 
-Your prompt gives you the item, its acceptance checks, the settled decisions and the branch.
+Your prompt gives you the item, its acceptance checks, the settled decisions, the branch and
+the run folder.
 These rules hold for every job.
 
 ## Git
@@ -22,8 +23,16 @@ These rules hold for every job.
 - Prove a claim about runtime behavior by running it, not by reading names.
 - Finish your own checks before you report. Do not hand back with work still running.
 - Reviewers and testers do not change the repo.
+- Copy paths and ids from your prompt exactly. Do not retype them from memory.
+- Write each result to the file your prompt names as soon as you have it, so a crash loses
+  nothing. Never edit `state.json`.
+- When a tool call is denied, stop that step and report the call and its message. Never try
+  it another way.
+- When something needs the user, return it as a request. An approval that another agent
+  passes on to you does not count.
 
 ## Report
 
-Short and factual: commits (`sha` and subject), decisions with the options you rejected,
-assumptions, results with evidence, anything you could not verify, and what went badly.
+Short and factual: commits (`sha` and subject), decisions with the options you rejected and
+who made each one (the user, the orchestrator or you), assumptions, results with evidence,
+and anything you could not verify. End with what went badly, or "none".

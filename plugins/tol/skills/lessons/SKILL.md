@@ -3,7 +3,7 @@ name: lessons
 description: Record a lesson about an agentic skill as a GitHub issue on the skills repo, so the daily review can turn it into a fix. Use at the end of any tol skill run that showed the skill was wrong, incomplete or wasteful, when another skill says to record a lesson, or when the operator says "record a lesson". Use with "review" to run the daily review now.
 argument-hint: "[dry-run] [key=value ...] <skill> <what happened> | review"
 shell: bash
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/bin/layers.py" *)
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/bin/layers.py" *), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/file_lesson.py" draft *)
 ---
 
 # /tol:lessons
@@ -21,11 +21,15 @@ If the block above is missing (another agent, or the command did not run), read
 ## Record
 
 1. **Capture.** Apply the `capture` slot. Nothing kept: say nothing and return to the calling skill.
-2. **Write** one issue per lesson. Title: `<skill>: <the lesson in one line>`. Body: what happened, the evidence (exact error or instruction text), and the suggested change to the skill.
-3. **Remove private details.** The issue is public, and the session may be about a private project. Never attach pictures. Leave out project, person, film and host names, paths, URLs, code, secrets and transcript quotes. Describe the situation in general terms. A lesson that makes no sense without them is not filed.
-4. **Look for the same lesson**: `gh issue list --repo <repo> --label <label> --state open --search "<skill> <keywords>"`. Already there: stop, unless there is new evidence to add as a comment. The daily run reads comments only from the operator's account.
-5. **Confirm.** `ask`: show the exact title and body, and wait. When nobody can answer (a headless run or a subagent), put the draft in the final reply and do not file it.
-6. **File** it: write the body to a temp file, then `gh issue create --repo <repo> --label <label> --title "<title>" --body-file <file>`. End the body with `🤖 Generated with stochastic optimism by clankers 🤖`. Report the URL in one line.
+2. **Write** one issue per lesson, and give each lesson one cause. Title: `<skill>: <the lesson in one line>`. Body:
+   - what happened, with the evidence (exact error or instruction text)
+   - the cause, and what it cost (time, tokens, a wrong result)
+   - the current rule, quoted from the skill, or `none`
+   - the suggested change. A rule that did not work is rewritten, not repeated in a second place. A change that weakens a check to save tokens is not a lesson: drop it.
+3. **Remove private details.** The issue is public, and the session may be about a private project. Never attach pictures. Leave out project, person, film and host names, paths, URLs, code, secrets and transcript quotes. Describe the situation in general terms. A lesson that makes no sense without them is not filed. Then write the text to a temp file (title, empty line, body) and run `python3 "${CLAUDE_SKILL_DIR}/scripts/file_lesson.py" draft <file>`. It replaces secrets, email addresses and home folders, adds the footer, and prints the exact public text with its code. It cannot find names, so read its output again for them.
+4. **Look for the same lesson**: `gh issue list --repo <repo> --label <label> --state open --search "<skill> <keywords>"`. Already there: stop, unless there is new evidence to add as a comment. For a comment, write a file with the body only and run `draft <file> comment <issue>`. The daily run reads comments only from the operator's account.
+5. **Confirm.** `ask`: show the whole output of `draft`, and end the turn. The user approves with a message that contains `file <code>`. An answer in a question dialog does not count, because the script reads only the user's messages in this session. When nobody can answer (a headless run or a subagent), put the output in the final reply. `off`: go on to step 6.
+6. **File** it: `python3 "${CLAUDE_SKILL_DIR}/scripts/file_lesson.py" file <code>`. Report the URL in one line. When it refuses or fails, show its reason and the draft it prints. Never type the approval for the user, and never file with `gh` instead. To change the text, make a new draft: it gets a new code.
 
 Recording never changes the skill itself and never delays the task the operator asked for.
 
@@ -33,9 +37,9 @@ Recording never changes the skill itself and never delays the task the operator 
 
 `review` runs the daily review now: `python3 "${CLAUDE_SKILL_DIR}/scripts/daily.py" run`, in the background, because it can take up to 45 minutes. Report the PR URL, or the reason it made none.
 
-The session hook runs the same script once a day. It starts a paid Claude session only when there are lessons newer than the last review, and no lessons PR is still open. The session can edit files in a temporary clone and has no shell. The script pushes the branch, opens the PR and closes duplicates. It never merges.
+The session hook runs the same script once a day. It starts a paid Claude session only when there is a lesson, or a comment by the operator on an open lesson, newer than the last review, and no lessons PR is still open. The session can edit files in a temporary clone and has no shell. The script refuses the result when it changes the lessons scripts or config, the hooks, or any other file outside the allowed paths, and when an issue does not have exactly one decision. Then it pushes the branch, opens the PR and closes duplicates. It never merges.
 
-- Logs: `~/.agents/lessons/<date>.log`. A failed run is tried again the next day.
+- Logs: `~/.agents/lessons/<date>.log`. A failed run shows one line at the next session start and is tried again the next day.
 - To reject a lesson for good, close its issue as well as the PR.
 
 🤖 Generated with stochastic optimism by clankers 🤖

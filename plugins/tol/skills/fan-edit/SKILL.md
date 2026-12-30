@@ -59,7 +59,7 @@ Read `references/edit-toml.md` (all settings) and `references/lessons.md` (what 
    approved on stills from several scenes, then as moving tests: a close-up, a wide shot, and the hardest type. Do not
    start a batch before the operator approved those tests. Follow `approve_samples`.
 5. **Make.** Follow `compute` for replaced shots, then `render` and `assemble`. Before you start, give a time estimate
-   based on one measured part.
+   based on one measured part. As a guide: 5,122 edited 4K frames took 49 minutes, joining a 53 GB film 17, `verify` 49.
 6. **Check.** Run every entry in `checks`. Fix a failure at its cause and check again. Then follow `feedback`. The
    operator's grade counts, also when it differs from a check.
 7. **Report.** The file, what changed and where, what the checks showed, and what nobody has checked. When a card
@@ -70,10 +70,13 @@ Read `references/edit-toml.md` (all settings) and `references/lessons.md` (what 
 
 - SDR films in H.264 or HEVC only. HDR, Dolby Vision and interlaced video are refused.
 - It can remove scenes, but not reorder them. Sound is cut hard at the join, without a fade, and is not changed anywhere
-  else. Removing scenes was tested on short made-up films only, not on a real one.
-- Replacing content was tested with the real model on two short clips of a made-up film (17 frames each), not on a real
-  film with people. The method comes from separate scripts, where most first results were sent back. Expect to grade and
-  redo shots.
+  else. One scene was removed from a real film, with a wipe.
+- Splicing, scene removal and `verify` made one complete 4K HEVC film of 2:12 hours with 38 sound and subtitle tracks,
+  and all checks passed. Its replaced costumes came from separate scripts. `gen` itself ran with the real model only on
+  two short clips of a made-up film. Expect to grade and redo shots.
+- `assemble` writes a temporary video next to the finished film, so that disk needs about twice the size of the film.
+- **Do not update this skill between `render` and the last `assemble`.** A changed `ops.py` makes `render` encode every
+  part again.
 - `track.py` was tested on a made-up moving figure: 99% of the coat was covered and the head stayed free, but it found
   only about 75% of a thin bar in front (`front`). Check thin chains and braids on the mask sheet.
 - The model draws at most about 1280x720 pixels. New content in a 4K film is therefore softer than the picture around it.

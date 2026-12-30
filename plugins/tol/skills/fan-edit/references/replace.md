@@ -83,7 +83,7 @@ enlarged, over the finished garment. This tool cannot do that yet, for the same 
    cannot do that yet.
 
 **Limits.** At most 81 frames per edit. Split a longer shot into several edits, and check the join, because the
-content can change there and the second part can start brighter. Replacing a whole speaking character was never tried with this tool, and it also needs new
+content can change there, the second part can start brighter, and the garment can jump in one frame. Replacing a whole speaking character was never tried with this tool, and it also needs new
 sound, which this tool does not make.
 
 🤖 Generated with stochastic optimism by clankers 🤖

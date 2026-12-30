@@ -92,6 +92,13 @@ From the first film edited this way (4K HEVC, 69 ranges, 37 sound tracks), from 
   that was too short, and only the operator saw it. Give reviewers every frame, with the film beside the result.
 - Reviewers see stills, and were 60 to 80% sure at the end. Playback stays the operator's job. A goal such as "nobody can
   tell" never ends by itself: agree on how many rounds must pass, and stop when the operator says "good enough".
+- A measurement found what 13 reviewers of still pictures could not: in 8 pieces the dress jumped a little in one frame,
+  where two render parts met. Compare the change from frame to frame inside the mask with its neighbours and with the
+  film. The fix: move the difference along the film's own motion and spread it over 7 frames on each side.
+- Of 15 late retouches that a new reviewer rated better, the operator kept 12 and went back to the old version for 3.
+- A person was painted out in four shots and forgotten in a fifth between them. It was noticed only in the finished film,
+  because every review looked at one costume or one shot. Check who and what is in the room from shot to shot.
+- Color masks for small retouches spilled onto skin and background. Outlines set by hand per frame worked.
 - More tries did not help when the same complaint came back. Change the method, on a shot that already works.
 - Look at three finished test clips with the operator before a night run. This is the cheapest step of all.
 

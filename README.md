@@ -79,6 +79,10 @@ can push to the lessons repo.
 
 - [How the config works](docs/config.md): why the steps are swappable, and how to change one.
 - [Orchestrate](docs/orchestrate.md): the phases, when it stops, and what it records.
+- [Optional phases and lenses](docs/orchestrate.md#optional-phases-pr-and-checks-after-release):
+  examples for a PR, checks after a release, an owner lens and more plan questions.
+- [Block the stash and .env reads](docs/config.md#block-the-stash-and-env-reads): an optional hook,
+  off until your own config turns it on.
 - [Lessons](docs/lessons.md): how the skills improve from use, and how to turn the daily review off.
 - [Arguments and requirements](docs/usage.md): for every skill and command.
 - [Global instructions](docs/global-instructions.md): my own agent file, shared between devices.

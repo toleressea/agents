@@ -1,8 +1,7 @@
 """PreToolUse hook that blocks `git stash` and direct reads of .env files.
 
-Off unless ~/.agents/config/tol/command-guard.toml has `enabled = true`. A repo cannot set it.
-It stops mistakes, not an attacker: scripts, aliases and variables get past it. Exit 2 blocks
-the call. A bad payload or any error here exits 0, so a broken guard never stops all work.
+It stops mistakes, not an attacker. docs/config.md says how to turn it on and what gets past it.
+Exit 2 blocks the call, and any error here lets it through.
 """
 
 # only `os`, which python has loaded already: this runs before every command, also when off

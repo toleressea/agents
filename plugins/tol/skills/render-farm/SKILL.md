@@ -23,7 +23,8 @@ If the block above is missing (another agent, or the command did not run), read
 - Log in only to PCs the operator named. For someone else's PC, get a clear OK first, use one folder, ask about
   hours before long runs, and offer to delete the folder at the end.
 - ComfyUI has no login. It listens only on its own PC (127.0.0.1), and the main PC reaches it through SSH.
-- Before a run, check that nobody else uses the GPU: other sessions, games, a video stream.
+- Before a run, check with `status` that nobody else uses the GPU: other sessions, games, a video stream. When somebody
+  does, leave that PC alone. On a PC whose graphics memory was already full, one step took 5 minutes instead of seconds.
 - Stop only processes that run from the farm's own folder.
 
 ## Tool
@@ -41,7 +42,8 @@ If the block above is missing (another agent, or the command did not run), read
 
 **Use only this tool on a helper, never free SSH commands**, not even harmless ones. The login often has full
 administrator rights on somebody's own PC. The tool works in one folder and stops only programs that run from it. For
-anything else, ask the owner, and name the PC and the exact action.
+anything else, ask the owner, and name the PC and the exact action. When your permission check refuses `start`, do not
+look for a way around it: give the operator the exact command to run.
 
 ## Add a PC
 

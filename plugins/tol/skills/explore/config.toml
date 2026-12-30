@@ -7,11 +7,12 @@ protected = ["target", "explore", "verify", "triage"]
 # a slot binds `skill`, `instructions`, or both (instructions then steer the skill).
 
 # input: the invocation and the repo.
-# done-when: the product runs on this machine and its start state can be restored.
-# output: how to reach it, the build, how to reset it, where its data and messages go, and
+# done-when: the product runs on this machine with data made for this run only. when that is
+# not possible, the output is what is needed for it, and the round stops.
+# output: how to reach it, the build, where the run's data is and how to reset only that, and
 # the prefix for objects the run creates.
 [target]
-instructions = "find how the project runs locally from its docs and start it with test data. A game: start a local build"
+instructions = "find how the project runs locally from its docs and start it with its own separate test data. A game: start a local build"
 
 # input: one charter and the target.
 # done-when: the charter's area was used in several ways.
@@ -21,7 +22,7 @@ instructions = "find how the project runs locally from its docs and start it wit
 instructions = "use the product as a user does. Try limits, interruption, two windows, empty and very large data, and another order of steps"
 
 # input: one candidate and the target, without the explorer's reasoning.
-# done-when: it was tried from a clean state.
+# done-when: it was tried from a clean state of the run's data.
 # output: confirmed or rejected with the reason, the shortest steps, the cause with its
 # proof, and whether a user can reach it.
 [verify]

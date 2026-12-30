@@ -25,8 +25,7 @@ your context stays small enough to last the whole run, and nobody reviews their 
 ## 1. Start
 
 1. Run folder: `~/.agents/orchestrate-runs/<yyyy-mm-dd>-<slug>/`. It stays out of the repo.
-   `init` the record there (see "The record") with the user's request word for word. It
-   keeps what was done, why, and who decided.
+   `init` the record there (see "The record") with the user's request word for word.
 2. `status`: how the user follows the run and answers you, from here to the end. When it is
    bound to a skill, give that skill the path of `state.json`.
 3. Note the current branch and `git status`. Files that were already changed belong to the
@@ -36,9 +35,8 @@ your context stays small enough to last the whole run, and nobody reviews their 
 
 Run the `requirements` phase with the user, following `status`. Settle everything you can
 here, because this is the phase where they are present. `append` each item with its
-acceptance checks, one observable result per check. The script gives them ids (`AC1`). Then
-show the items, get their go, and `set` the settled scope as `agreed` on `run`. After that,
-own the run.
+acceptance checks, one observable result per check. Then show the items, get their go, and
+`set` the settled scope as `agreed` on `run`. After that, own the run.
 
 Propose a `level` for each item from the `levels` table, with one line of reason and a number
 where possible, such as the callers of the changed functions. Judge what the change does with
@@ -69,28 +67,30 @@ Set up `workspace`, then take the item through the rest of `order`.
   When the correctness lens is off, a light item gets the configured lenses. Raise the level
   when the work shows a reason, or when a changed file matches `deep_paths`. An item
   raised to deep stops before its next code change and goes back to `design`.
-- **A deep item** needs two approvals through `ask`. After `design`: show the design, the main
-  option it rejects and how to undo the change (`approved_approach`). The same answer serves a
-  `design` gate. After the last test
-  round: show the evidence per acceptance check, the gaps and the open risks
+- **A deep item** needs two approvals, each through its own `ask` with `approves`, after you
+  recorded what it approves. After `design`: show the design, the main option it rejects and
+  how to undo the change (`approved_approach`). The same answer serves a `design` gate. After
+  the last test round: show the evidence per acceptance check, the gaps and the open risks
   (`approved_result`). An answer that is not a clear yes leaves the field empty. In a headless
   run, end your turn with the open question.
 - **Gate:** after a phase listed in `gates`, show its output, `ask` and wait.
   Keep other items moving.
 - **Proof for a bug:** after `implement`, run this yourself from the folder the tests run in:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/fails_on_base.py" --expect "<text only the bug prints>" <commit before the fix> <test files> -- <test command>`.
-  Exit 0: store the `line:` it prints in `base_proof` as `fails`. Exit 1: back to the
-  implementer. Exit 2: read the output and correct the call. When no test can fail, store
-  `none` with the reason. `test` reuses this result unless the test changed.
+  `python3 "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/fails_on_base.py" --expect "<the bug's full failure message>" <commit before the fix> <test files> -- <test command>`.
+  Exit 0: store `fails` in `base_proof` with the command, the exit code and the `line:` that
+  it prints. Exit 1: back to the implementer. Exit 2: read the output and correct the call.
+  Only when the fix changes no behavior, or the bug needs something this machine lacks, store
+  `none` with that reason. `test` reuses this result unless the test changed.
 - **Review:** say that changes are expected, so an empty scope is an error. `review: error` is
   not a clean review: record it and run the round again.
 - **Test:** pass the acceptance checks with their ids, and record every check with its `ac`. For
-  a repeated test, build the list from the checks in the record: each one runs again or
-  becomes a gap.
+  a repeated test, build the list from the checks in the record: each one runs again under the
+  same title, or becomes a gap. When the repo has no tests, or they cannot run here, record
+  `not run` and `ask` the user to accept it.
 - **Findings:** check each one against the code before you act on it, since reviewers are
   wrong at times. Send accepted findings to an agent, never fix them yourself. Then review the
   fix: give its commits and the earlier findings, and say it is a fix. A deep item also gets
-  its configured lenses again. Test what changed. Run the full review instead when the diff
+  its configured lenses again. Then test again. Run the full review instead when the diff
   grew past the planned files, added a dependency, or changed data or permissions.
 - **Stop fixing** after `rounds`, or when the script prints `STOP`. Show what is open and
   propose a smaller change that ends the cycle.
@@ -111,8 +111,10 @@ what went badly in the run, merged by cause from the agents' reports.
 
 `state.json` is the record, not the conversation. Read it and compare it with `git log`.
 
-1. After a context compaction, read `${CLAUDE_SKILL_DIR}/SKILL.md` again when this text is
-   gone. A summary drops the rules and what the user already allowed.
+1. When this text is gone after a context compaction, read `SKILL.md` in the folder that the
+   record names as `skill`. In that file `${CLAUDE_SKILL_DIR}` is this folder,
+   `${CLAUDE_PLUGIN_ROOT}` is two levels above it, and `${CLAUDE_PROJECT_DIR}` is `repo`. Run
+   its config command with these paths, and apply the `key=value` settings in `scope`.
 2. Contact each `agent` marked in `now` before you start a replacement, then check its result
    file and its commits. Two agents on the same item damage each other's work.
 3. Record and apply the answers that arrived in the meantime before any new work.
@@ -130,7 +132,8 @@ You are the only writer of `state.json`, and only through the script:
 - Run it once without arguments: it prints the commands, each field and the allowed values.
 - The input is JSON in a file, or in a quoted heredoc in Bash. Never pipe it from PowerShell,
   because that damages accents.
-- Update it at every phase change, dispatch, result, question and answer.
+- Update it at every phase change, dispatch, result, question and answer, when it happens and
+  not in one batch later: the script ties a review or a test to the last commit and the level.
 - Every question to the user goes through `ask`, with your recommended option and what the
   user will see with each one. Record the reply with `answer` in the user's own words.
 

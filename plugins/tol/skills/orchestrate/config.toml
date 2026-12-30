@@ -19,8 +19,8 @@ workspace = "one branch named orch/<run>, items one after another. Use a git wor
 # where an approved design is saved, relative to the repo root
 design_dir = "docs/specs"
 
-# phases that wait for the user before the next one starts. After them, the run asks nothing
-# unless something under `stops` comes up. A repo can add "design".
+# phases that wait for the user before the next one starts. After them, the run asks
+# only when something under `stops` comes up, and twice for a deep item. A repo can add "design".
 gates = ["requirements"]
 
 # glob patterns, relative to the repo root. An item that changes a match is deep.

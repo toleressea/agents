@@ -44,8 +44,9 @@ it, the review findings, and the evidence for each check. The files are in
 
 Only [a small script](../plugins/tol/skills/orchestrate/scripts/state.py) writes the file. It
 refuses unknown fields and values. It also refuses to call an item ready while a check failed or
-never ran, a finding or question is open, or a bug has no proof that its test can fail. You can
-accept a gap, and the record keeps your answer.
+never ran, a finding or question is open, or the last commit has no review and test. A bug needs
+proof that its test fails without the fix, or the reason why no test can. You can accept a gap or
+a failure, and the record keeps your answer.
 
 ## Permissions
 

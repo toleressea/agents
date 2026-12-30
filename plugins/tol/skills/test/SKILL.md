@@ -30,16 +30,16 @@ If the block above is missing (another agent, or the command did not run), read
    bug's check is `failed`. 2: could not run. Read the output: an import error is not the bug.
    When no test can fail there, for example for a config fix, record the reason.
 2. **Checks.** Stop here and write the list of checks as text to the user. Run no test, probe or
-   helper before that text: a check written after the output copies the output. One check per
-   thing that must be true. A feature with several entry points gets one check for each. Input and error handling gets one for
-   each class of input. When the caller gives acceptance checks with ids (`AC1`), each id gets
-   its own check with that one id in the title. Each check has:
-   - **Oracle:** the independent source of the expected value: the requirement, what the user
-     sees, the stored record, or the same request against the old code. Never the change's description,
-     its code or its own output. When results differ from the old code, run the old code
-     several times first, because it may differ from itself.
-   - **Precondition:** the state the check needs, and one command that proves the state exists.
-     When it is missing, create it, or mark the check `not_verified`, never `failed`.
+   helper before that text: a check written after the output copies the output. One check per thing
+   that must be true. A feature with several entry points gets one check for each. Input and error
+   handling gets one for each class of input. When the caller gives acceptance checks with ids
+   (`AC1`), each id gets its own check with that one id in the title. Each check has:
+   - **Oracle:** the independent source of the expected value: the requirement, what the user sees,
+     the stored record, or the same request against the old code. Never the change's description,
+     its code or its own output. When results differ from the old code, run the old code several
+     times first, because it may differ from itself.
+   - **Precondition:** the state the check needs, and one command that proves the state exists. When
+     it is missing, create it, or mark the check `not_verified`, never `failed`.
 3. **Stages.** Run each stage in `order` that is still in the effective config, with the checks
    it can answer.
    - Run it inline, unless it is bound to a skill: then invoke that skill with the

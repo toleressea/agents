@@ -48,14 +48,16 @@ list of PCs only from your own file.
 A skill can list settings under `protected`. The repo file may add to them and replace a
 `skill`, `instructions` or `args` binding. It may not remove an entry, a phase, a lens or a stop,
 change a value, reorder a list or leave a slot empty. The run stops with a `CONFIG ERROR`. Your
-own file and `key=value` can change all of them.
+own file and `key=value` can change all of them. A list in the repo file replaces the list below
+it, so it has to repeat the entries of your own file too.
 
 | Skill | Protected in the repo file |
 |:---|:---|
 | `orchestrate` | `gates`, `order`, `stops`, `phases` |
-| `review` | `lenses.correctness` |
+| `review` | `lenses.correctness`, `fix` |
+| `test` | `fix` |
 | `lessons` | `repo`, `label`, `confirm` |
-| `render-farm` | `approve_long_runs`, `long_run_minutes` |
+| `render-farm` | `approve_long_runs`, `long_run_minutes`, `workers` |
 
 The check does not judge the wording of a replacement. A repo can bind a phase to instructions
 that do very little, so read the printed config of a repo you do not trust.
@@ -65,7 +67,8 @@ that do very little, so read the printed config of a repo you do not trust.
 `/tol:orchestrate dry-run` prints every setting and the layer it came from. It works for every
 composite skill.
 
-An unknown key or a missing skill stops the run. It never falls back to a default without
+An unknown key or a missing skill stops the run. So does a key with any character other than
+letters, digits, `_` and `-`. It never falls back to a default without
 telling you.
 
 ## The composite skills

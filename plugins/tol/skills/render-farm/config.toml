@@ -3,8 +3,8 @@
 
 extensible = ["workers"]
 
-# a repo cannot change when you are asked before a long run on other people's PCs
-protected = ["approve_long_runs", "long_run_minutes"]
+# a repo cannot change your PCs, or when you are asked before a long run on them
+protected = ["approve_long_runs", "long_run_minutes", "workers"]
 
 # ask: get the operator's OK before a run longer than long_run_minutes. auto: go on
 approve_long_runs = "ask"

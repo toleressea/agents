@@ -4,8 +4,9 @@ This skill is configured in layers. The block below is the resolved result of th
 shipped, user, and repo layers, already merged by `bin/layers.py`. Do not re-merge it.
 
 1. If any line starts with `CONFIG ERROR`, stop. Show the errors and the file to fix.
-   If you merge by hand, refuse a repo layer that removes or changes anything listed in
-   `protected` below it. It may add entries and replace a binding.
+   If you merge by hand, refuse a repo layer that removes, reorders or changes anything listed
+   in `protected` below it, or leaves a bound slot with neither `skill` nor `instructions`.
+   It may add entries and replace a binding.
 2. Apply the invocation layer yourself, on top of the resolved config:
    - `key.path=value` tokens set that key (`lenses.security=off`, `verify.rounds=2`).
    - `off` removes an entry. An empty string unsets a binding field.

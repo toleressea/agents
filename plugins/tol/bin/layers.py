@@ -9,12 +9,14 @@ Problems are printed as `CONFIG ERROR:` lines, and the skill stops on them.
 
 import copy
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
 
 OFF = "off"
 BINDING = {"skill", "instructions", "args"}  # any slot may set these
+KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 
 def load(path):
@@ -25,6 +27,23 @@ def load(path):
             return tomllib.load(f), None
     except (OSError, tomllib.TOMLDecodeError) as e:
         return None, f"{path}: {e}"
+
+
+def clean(value, source, errors):
+    """Drop keys that could forge a printed line or read as a dotted path."""
+    if isinstance(value, list):
+        return [clean(v, source, errors) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for key, v in value.items():
+        if KEY.fullmatch(key):
+            out[key] = clean(v, source, errors)
+        else:
+            errors.append(
+                f"{source}: bad key {json.dumps(key)}, use only letters, digits, `_` and `-`"
+            )
+    return out
 
 
 def merge(base, layer, source, sources, extensible, errors, prefix=""):
@@ -59,17 +78,22 @@ def mark(value, path, source, sources):
         sources[path] = source
 
 
+def bound(table):
+    values = (table.get(k) for k in ("skill", "instructions"))
+    return any(isinstance(v, str) and v.strip() not in ("", OFF) for v in values)
+
+
 def lowered(old, new, path):
     """Paths where new holds less than old."""
+    # a worker is the user's PC: a new key (ssh, torch) changes it as much as a new value
+    if path.startswith("workers."):
+        return [] if new == old else [path]
     if isinstance(old, list):
         rest = iter(new if isinstance(new, list) else [])
         return [] if all(x in rest for x in old) else [path]
     if isinstance(old, dict):
-        slot = ("skill", "instructions")
         # only a slot that was bound can be emptied: the user may have emptied it
-        if not isinstance(new, dict) or (
-            any(old.get(k) for k in slot) and not any(new.get(k) for k in slot)
-        ):
+        if not isinstance(new, dict) or (bound(old) and not bound(new)):
             return [path]
         return [
             p
@@ -109,7 +133,15 @@ def resolve(plugin, skill, skill_dir, project_dir, home=None):
             errors.append(err)
         if data is None:
             continue
+        data = clean(data, name, errors)
         used.append(f"{name}: {path}")
+        if name == "user" and "protected" in data:
+            listed = data["protected"]
+            if not (
+                isinstance(listed, list) and all(isinstance(x, str) for x in listed)
+            ):
+                errors.append("user: `protected` must be a list of strings")
+                del data["protected"]
         if name == "shipped":
             config = data
             mark(data, "", name, sources)

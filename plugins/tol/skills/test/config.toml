@@ -4,6 +4,9 @@
 # tables under these keys accept new entries (a repo can add perf, evals, contract, ...)
 extensible = ["stages"]
 
+# whether edits wait for approval is the user's choice, not a repo's
+protected = ["fix"]
+
 # stages run in this order, cheapest first. A repo that adds a stage lists it here.
 order = ["static", "unit", "integration", "smoke", "e2e"]
 

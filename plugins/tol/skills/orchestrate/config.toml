@@ -1,7 +1,7 @@
 # tol:orchestrate shipped defaults. Override in ~/.agents/config/tol/orchestrate.toml (user)
 # or <repo>/.agents/config/tol/orchestrate.toml (repo). See conventions/composable.md.
 
-# tables under these keys accept new entries (a repo can add a `docs` or `deploy` phase)
+# tables under these keys accept new entries (a repo can add a `docs` or `deploy` phase, or a stop under `stops`)
 extensible = ["phases", "stops"]
 
 # a repo can add to these and replace a binding, not remove or change them

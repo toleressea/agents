@@ -8,7 +8,7 @@ and takes each one through its phases:
 | Phase | Default |
 |:---|:---|
 | `requirements` | Items with checkable results, agreed with you |
-| `design` | A short design in the repo |
+| `design` | A short design in the run folder, outside your repo |
 | `implement` | A fresh agent, one commit per change |
 | `review` | `tol:review` |
 | `test` | `tol:test`, with evidence from the running product |
@@ -39,10 +39,11 @@ end. List paths that are always deep in the config: `deep_paths = ["migrations/*
 ## What it records
 
 Each run leaves one JSON file with your request, every decision with its reason and who made
-it, the review findings, and the evidence for each check. The files are in
-`~/.agents/orchestrate-runs/`, outside your repo.
+it, the review findings, and the evidence for each check. The file is in the run's folder under
+`~/.agents/orchestrate-runs/`, outside your repo. The designs are saved next to it. To keep them in
+the repo instead, set a path in the config: `design_dir = "docs/specs"`.
 
-Only [a small script](../plugins/tol/skills/orchestrate/scripts/state.py) writes the file. It
+Only [a small script](../plugins/tol/skills/orchestrate/scripts/state.py) writes the JSON file. It
 refuses unknown fields and values. It also refuses to call an item ready while a check failed or
 never ran, a finding or question is open, or the last commit has no review and test. A bug needs
 proof that its test fails without the fix, or the reason why no test can. You can accept a gap or

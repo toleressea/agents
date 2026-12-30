@@ -30,11 +30,16 @@ If the block above is missing (another agent, or the command did not run), read
      changed source file, or build again.
    - Record `pass`, `fail`, or `none-found`, the command or method, and evidence.
    - Never mark a stage `pass` without output that shows it ran.
+   - For a test stage, record the command, the number of tests that ran and the output line
+     that shows the number. Zero tests is never a `pass`: it is `none-found` when the stage has
+     no tests, else `fail`. When it is cheap, compare the number with the base branch.
+   - Do not pipe a test command into `tail` or another command: its exit code is then lost.
    - `fail_fast = true`: stop at the first `fail`.
 3. **Fix.** `off`: skip. `ask`: offer fixes for the failures and wait.
    `apply`: fix, rerun the failed stage and every stage before it, up to `rounds` times.
 4. **Report.** A table: stage, result, command or method, evidence. Then one line:
-   `tests: pass` only if no stage failed, else `tests: fail` with the first failure.
+   `tests: fail` with the first failure when a stage failed, `tests: not run` when no stage
+   executed anything, else `tests: pass`.
 
 ## Lessons
 

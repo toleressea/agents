@@ -21,7 +21,8 @@ rounds = 2
 # every stage. input: the change or bug to test, and the repo.
 # done-when: the stage's checks ran to completion, or none exist.
 # output: pass | fail | none-found, the command or method used, and evidence
-# (failing test names, the error, a log path). none-found is not a failure.
+# (failing test names, the error, a log path). a test stage also gives the number of tests
+# that ran and the line that shows it. none-found is not a failure, and it is not a pass.
 # a stage binds `skill`, `instructions`, or both (instructions then steer the skill).
 [stages.static]
 instructions = "run the repo's lint and type check, as CI or the project docs define them"

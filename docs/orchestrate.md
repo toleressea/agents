@@ -27,6 +27,11 @@ Each run leaves one JSON file with your request, every decision with its reason 
 it, the review findings, and the evidence for each check. The files are in
 `~/.agents/orchestrate-runs/`, outside your repo.
 
+Only [a small script](../plugins/tol/skills/orchestrate/scripts/state.py) writes the file. It
+refuses unknown fields and values. It also refuses to call an item ready while a check failed or
+never ran, a finding or question is open, or a bug has no proof that its test can fail. You can
+accept a gap, and the record keeps your answer.
+
 ## Change or add a phase
 
 Put this in your repo. It replaces the test phase and adds a changelog phase:

@@ -4,7 +4,7 @@ description: Take a request from idea to reviewed, tested commits. Settles the s
 argument-hint: "[dry-run] [key=value ...] <what to build or fix>"
 disable-model-invocation: true
 shell: bash
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/bin/layers.py" *)
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/bin/layers.py" *), Bash(python3 "${CLAUDE_SKILL_DIR}/scripts/state.py" *)
 ---
 
 # /tol:orchestrate
@@ -25,8 +25,8 @@ your context stays small enough to last the whole run, and nobody reviews their 
 ## 1. Start
 
 1. Run folder: `~/.agents/orchestrate-runs/<yyyy-mm-dd>-<slug>/`. It stays out of the repo.
-   Write `state.json` there (shape below) with the user's request word for word. This file
-   is the permanent record of the run: what was done, why, and who decided.
+   `init` the record there (see "The record") with the user's request word for word. It
+   keeps what was done, why, and who decided.
 2. `status`: how the user follows the run and answers you, from here to the end. When it is
    bound to a skill, give that skill the path of `state.json`.
 3. Note the current branch and `git status`. Files that were already changed belong to the
@@ -35,8 +35,9 @@ your context stays small enough to last the whole run, and nobody reviews their 
 ## 2. Requirements, for all items at once
 
 Run the `requirements` phase with the user, following `status`. Settle everything you can
-here, because this is the phase where they are present. Then show the items with their
-acceptance checks and get their go. After that, own the run.
+here, because this is the phase where they are present. `append` each item with its
+acceptance checks, one observable result per check. The script gives them ids (`AC1`). Then
+show the items and get their go. After that, own the run.
 
 In a headless run, save the state and end your turn with the open questions.
 
@@ -55,7 +56,7 @@ Set up `workspace`, then take the item through the rest of `order`.
   summary. The design adds only what the prototype cannot show.
 - **A spec that replaces `design`:** before `implement`, have one agent check each statement
   the spec makes about existing code.
-- **Gate:** after a phase listed in `gates`, show its output, set `blocked_on` and wait.
+- **Gate:** after a phase listed in `gates`, show its output, `ask` and wait.
   Keep other items moving.
 - **Findings:** check each one against the code before you act on it, since reviewers are
   wrong at times. Send accepted findings to an agent to fix, then run review and test again
@@ -64,8 +65,8 @@ Set up `workspace`, then take the item through the rest of `order`.
 - **A choice the scope did not settle:** take the smaller, reversible option and record it in
   `decisions` with `by: "orchestrator"`. Use `by: "user"` only for what the user really said.
 
-An item is `ready` when every phase is done, no finding is open, and every acceptance check
-is verified with evidence.
+Then `set` the phase to `ready`. The script refuses while something is missing: do that work,
+or `ask` the user to accept the gap. Never change an entry only to get past a refusal.
 
 ## 4. Finish
 
@@ -78,38 +79,18 @@ badly in the run that a config change would prevent.
 `state.json` is the record, not the conversation. Read it first, compare it with `git log`,
 and check whether each agent marked in `now` still runs before you dispatch again.
 
-## state.json
+## The record
 
-You are its only writer. Update it at every phase change, dispatch, result, question and
-answer.
+You are the only writer of `state.json`, and only through the script:
 
-```json
-{
-  "run": "2026-01-31-csv-export",
-  "session": "${CLAUDE_SESSION_ID}",
-  "repo": "absolute path of the repo",
-  "base": "main",
-  "flow": ["requirements", "design", "implement", "review", "test"],
-  "scope": "the user's request, word for word",
-  "agreed": "the settled scope",
-  "summary": "one line: where the run stands",
-  "updated": "2026-01-31T14:02-05:00",
-  "questions": [{"at": "", "question": "", "blocking": "<item id>", "status": "open|answered", "answer": ""}],
-  "items": [{
-    "id": "csv-export", "title": "Export the table as CSV",
-    "phase": "a phase in flow, or ready", "skipped": ["design"],
-    "now": "what an agent is doing, empty when none is",
-    "blocked_on": "what the user must answer, empty when nothing",
-    "summary": "what changed and why", "branch": "orch/2026-01-31-csv-export", "design": "path",
-    "acceptance": [""],
-    "decisions": [{"what": "", "choice": "", "alternatives": [""], "why": "", "by": "user|orchestrator"}],
-    "commits": [{"sha": "", "subject": ""}],
-    "reviews": [{"round": 1, "note": "", "findings": [{"source": "", "file": "", "line": 0, "text": "", "action": "fixed|skipped|open", "note": ""}]}],
-    "tests": [{"round": 1, "checks": [{"title": "", "status": "verified|failed|pending", "evidence": ""}]}],
-    "open": [""]
-  }]
-}
-```
+`python3 "${CLAUDE_SKILL_DIR}/scripts/state.py" <command> <run folder> [target] [file]`
+
+- Run it once without arguments: it prints the commands, each field and the allowed values.
+- The input is JSON in a file, or in a quoted heredoc in Bash. Never pipe it from PowerShell,
+  because that damages accents.
+- Update it at every phase change, dispatch, result, question and answer.
+- Every question to the user goes through `ask`, with your recommended option and what the
+  user will see with each one. Record the reply with `answer` in the user's own words.
 
 ## Lessons
 

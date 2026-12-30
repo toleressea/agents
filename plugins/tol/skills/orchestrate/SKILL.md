@@ -37,7 +37,8 @@ your context stays small enough to last the whole run, and nobody reviews their 
 Run the `requirements` phase with the user, following `status`. Settle everything you can
 here, because this is the phase where they are present. `append` each item with its
 acceptance checks, one observable result per check. The script gives them ids (`AC1`). Then
-show the items and get their go. After that, own the run.
+show the items, get their go, and `set` the settled scope as `agreed` on `run`. After that,
+own the run.
 
 Propose a `level` for each item from the `levels` table, with one line of reason and a number
 where possible, such as the callers of the changed functions. Judge what the change does with

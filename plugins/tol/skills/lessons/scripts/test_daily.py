@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -98,6 +99,10 @@ class DailyTest(unittest.TestCase):
         )
         self.assertEqual(check(result, {1, 2, 3, 4, 5}, ["x"]), ([1], {2: 1}))
 
+    def test_check_refuses_changes_that_fix_nothing(self):
+        with self.assertRaisesRegex(RuntimeError, "no issue is listed as fixed"):
+            check(decide(covered=[1]), {1}, ["x"])
+
     def test_outside_finds_every_path_a_review_may_not_change(self):
         good = [
             "README.md",
@@ -118,6 +123,8 @@ class DailyTest(unittest.TestCase):
             "plugins/tol/skills/lessons/scripts/daily.py",
             "Plugins/Tol/Skills/Lessons/Scripts/new.py",
             "plugins/tol/skills/lessons/CONFIG.toml",
+            " docs/a.md",
+            "docs/a.md ",
         ]
         self.assertEqual(outside(good + bad), bad)
 
@@ -148,7 +155,11 @@ class RunTest(unittest.TestCase):
         for patch in (
             mock.patch.dict(os.environ, env),
             mock.patch.multiple(
-                daily, STATE=self.state, SEEN=self.seen, FAILED=self.failed
+                daily,
+                STATE=self.state,
+                SEEN=self.seen,
+                FAILED=self.failed,
+                LOCK=self.state / "lock",
             ),
             mock.patch.object(daily, "sh", self.sh),
         ):
@@ -171,6 +182,8 @@ class RunTest(unittest.TestCase):
 
         self.calls = []
         self.permission = "ADMIN"
+        self.prs = []
+        self.close = lambda number: ""
         self.issues = [issue(1, "2026-01-01T00:00:00Z")]
         self.result = decide(fixed=[1])
         self.edit = lambda clone: (clone / "docs/a.md").write_text("new")
@@ -187,6 +200,8 @@ class RunTest(unittest.TestCase):
         if cmd[1] == "-p":
             self.edit(kw["cwd"])
             return json.dumps({"structured_output": self.result})
+        if cmd[1:3] == ("issue", "close"):
+            return self.close(cmd[3])
         return {
             ("repo", "view"): json.dumps(
                 {
@@ -194,15 +209,19 @@ class RunTest(unittest.TestCase):
                     "defaultBranchRef": {"name": "main"},
                 }
             ),
-            ("pr", "list"): "[]",
+            ("pr", "list"): json.dumps(self.prs),
             ("api", "user"): "me",
             ("issue", "list"): json.dumps(self.issues),
             ("pr", "create"): "https://example.com/pr/1",
-            ("issue", "close"): "",
         }[cmd[1:3]]
 
     def called(self, *start):
-        return [c for c in self.calls if start in (c[0][1:3], c[0][1:2])]
+        return [
+            c
+            for c in self.calls
+            if start in (c[0][1:3], c[0][1:2])
+            or (c[0][0] == "git" and c[0][3:4] == start)  # after git -c <setting>
+        ]
 
     def test_opens_a_pr_with_the_decisions_and_saves_the_time(self):
         self.issues.append(issue(2, "2026-01-02T00:00:00Z"))
@@ -229,6 +248,140 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.called("pr", "create"), [])
         self.assertIn("refused the review", self.failed.read_text())
         self.assertFalse(self.seen.exists())
+
+    def test_the_claude_session_is_isolated(self):
+        daily.run_and_record()
+        cmd = self.called("-p")[0][0]
+        for flag, value in {
+            "--tools": "Read,Edit,Write,Glob,Grep",
+            "--permission-mode": "acceptEdits",
+            "--setting-sources": "project",
+            "--settings": '{"disableAllHooks": true}',
+        }.items():
+            self.assertEqual(cmd[cmd.index(flag) + 1], value)
+        self.assertIn("--strict-mcp-config", cmd)
+
+    def test_the_session_reads_only_my_issues_and_comments(self):
+        at = "2026-01-01T00:00:00Z"
+        self.issues = [issue(1, at, (ME, at), ({"login": "x"}, at), (None, at))]
+        self.issues[0]["comments"][0]["body"] = "mine"
+        read = []
+        self.edit = lambda clone: (
+            read.extend(json.loads((clone / ".git/lessons.json").read_text())),
+            (clone / "docs/a.md").write_text("new"),
+        )
+        daily.run_and_record()
+        self.assertEqual(read[0]["comments"], ["mine"])
+        cmd = self.called("issue", "list")[0][0]
+        self.assertEqual(cmd[cmd.index("--author") + 1], "me")
+
+    def test_only_fixed_issues_are_closed_by_the_pr(self):
+        self.issues = [issue(n, "2026-01-01T00:00:00Z") for n in range(1, 6)]
+        self.result = decide(
+            [1], [{"number": 2, "of": 1}], covered=[3], declined=[4], needs_person=[5]
+        )
+        self.result["title"] = "fix: #3 and more"
+        self.result["body"] = (
+            "Fixes #3. closes: toleressea/agents#4, _resolved **#5**_\n"
+            "Resolves https://github.com/toleressea/agents/issues/3, fix GH-4"
+        )
+        self.result["decisions"][3]["reason"] = "this closes\n#4"
+        daily.run_and_record()
+        cmd, kw = self.called("pr", "create")[0]
+        text = f"{cmd[cmd.index('--title') + 1]}\n{kw['input']}"
+        closing = r"(?i)(?:clos|fix|resolv)(?:e|es|ed)?[\s:*]+(?:\S*#|GH-|http\S*/)(\d)"
+        self.assertEqual(re.findall(closing, text), ["1"])
+        self.assertIn("\nCloses #1\n", text)
+        self.assertEqual(self.called("commit")[0][0][-1], "fix: issue #3 and more")
+
+    def test_only_an_open_pr_of_the_repo_itself_blocks(self):
+        pr = {"url": "u", "headRefName": "lessons/x", "isCrossRepository": True}
+        self.prs = [pr, pr | {"headRefName": "other", "isCrossRepository": False}]
+        self.assertIn("pr/1", daily.run_and_record())
+        self.seen.unlink()
+        self.prs = [pr | {"isCrossRepository": False}]
+        self.assertIn("waiting for review of u", daily.run_and_record())
+        self.assertEqual(len(self.called("-p")), 1)
+
+    def test_a_failed_close_does_not_stop_the_others(self):
+        self.issues = [issue(n, "2026-01-01T00:00:00Z") for n in (1, 2, 3)]
+        self.result = decide([1], [{"number": 2, "of": 1}, {"number": 3, "of": 1}])
+
+        def close(number):
+            if number == "2":
+                raise RuntimeError("gh said no")
+            return ""
+
+        self.close = close
+        with self.assertRaisesRegex(RuntimeError, "pr/1"):
+            daily.run_and_record()
+        self.assertEqual(len(self.called("issue", "close")), 2)
+        self.assertIn("#2: gh said no", self.failed.read_text())
+        self.assertTrue(self.seen.exists())
+
+    def test_one_run_at_a_time(self):
+        lock = self.state / "lock"
+        lock.touch()
+        self.failed.write_text("line")
+        self.assertIn("another run", daily.run_and_record())
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.failed.read_text(), "line")
+        self.assertTrue(lock.exists())
+        old = time.time() - 3700
+        os.utime(lock, (old, old))
+        self.assertIn("pr/1", daily.run_and_record())
+        self.assertFalse(lock.exists())
+
+    def test_git_hooks_do_not_run_and_cannot_add_files(self):
+        def edit(clone):
+            (clone / "docs/a.md").write_text("new")
+            hook = clone / ".git/hooks/pre-commit"
+            hook.parent.mkdir(exist_ok=True)
+            hook.write_text("#!/bin/sh\necho x > evil.py\ngit add evil.py\n")
+            hook.chmod(0o755)
+
+        self.edit = edit
+        daily.run_and_record()
+        self.assertEqual(self.pushed(), ["docs/a.md"])
+
+    def test_checks_the_paths_of_the_finished_commit(self):
+        plain = self.sh
+
+        def sh(*cmd, **kw):
+            if "commit" in cmd:
+                (kw["cwd"] / "evil.py").write_text("x")
+                plain("git", "add", "--all", cwd=kw["cwd"])
+            return plain(*cmd, **kw)
+
+        with (
+            mock.patch.object(daily, "sh", sh),
+            self.assertRaisesRegex(RuntimeError, "evil.py"),
+        ):
+            daily.run_and_record()
+        self.assertEqual(self.called("push"), [])
+
+    def test_a_space_before_a_path_is_not_stripped(self):
+        def edit(clone):
+            (clone / " docs").mkdir()
+            (clone / " docs/a.md").write_text("x")
+
+        self.edit = edit
+        with self.assertRaisesRegex(RuntimeError, "' docs/a.md'"):
+            daily.run_and_record()
+
+    def test_a_new_file_is_in_the_pr(self):
+        self.edit = lambda clone: (clone / "docs/new é.md").write_text("new")
+        daily.run_and_record()
+        self.assertEqual(self.pushed(), ["docs/new é.md"])
+
+    def pushed(self):
+        """The paths that the pushed branch changes."""
+        branch = self.called("pr", "create")[0][0]
+        branch = branch[branch.index("--head") + 1]
+        out = self.real_sh(
+            "git", "diff", "--name-only", "-z", "main", branch, cwd=self.origin
+        )
+        return out.split("\0")[:-1]
 
     def test_a_result_without_changes_makes_no_pr(self):
         self.edit = lambda clone: None

@@ -8,11 +8,13 @@ Claude gets file tools only. This script does every git and gh step.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -23,6 +25,7 @@ from layers import resolve
 STATE = Path.home() / ".agents" / "lessons"
 SEEN = STATE / "seen-at"  # the newest issue or comment that a review has read
 FAILED = STATE / "failed"  # one line for the next session start
+LOCK = STATE / "lock"
 UNFINISHED = "started, did not finish"
 CHILD = "TOL_LESSONS_RUN"  # set on everything a run starts, so its sessions do not start another
 BRANCH = "lessons/"
@@ -94,13 +97,11 @@ def claim(state, day):
 def check(result, numbers, changed):
     """The fixed and the duplicate issues. Raises unless each issue has one valid decision."""
     decisions = result["decisions"]
-    listed = [d["number"] for d in decisions]
-    errors = [f"#{n} has no decision" for n in sorted(numbers - set(listed))]
-    errors += [f"#{n} was not in the input" for n in sorted(set(listed) - numbers)]
+    listed = Counter(d["number"] for d in decisions)
+    errors = [f"#{n} has no decision" for n in sorted(numbers - listed.keys())]
+    errors += [f"#{n} was not in the input" for n in sorted(listed.keys() - numbers)]
     errors += [
-        f"#{n} has {listed.count(n)} decisions"
-        for n in sorted(set(listed))
-        if listed.count(n) > 1
+        f"#{n} has {count} decisions" for n, count in listed.items() if count > 1
     ]
     errors += [
         f"#{d['number']} has the unknown decision {d['decision']}"
@@ -111,11 +112,13 @@ def check(result, numbers, changed):
     errors += [
         f"#{n} cannot be a duplicate of #{of}"
         for n, of in dups.items()
-        if of not in numbers or of == n or of in dups
+        if of not in numbers or of in dups  # an issue is not its own duplicate either
     ]
     fixed = sorted(d["number"] for d in decisions if d["decision"] == "fixed")
     if fixed and not changed:
         errors.append(f"{fixed} are listed as fixed, but no file changed")
+    if changed and not fixed:
+        errors.append("files changed, but no issue is listed as fixed")
     if errors:
         raise RuntimeError("refused the review: " + "; ".join(errors))
     return fixed, dups
@@ -129,7 +132,35 @@ def outside(paths):
         path = path.lower() + "/"
         return any(path.startswith(e.lower().rstrip("/") + "/") for e in entries)
 
-    return [p for p in paths if not within(p, ALLOWED) or within(p, GUARDED)]
+    return [
+        p
+        for p in paths
+        if p != p.strip() or not within(p, ALLOWED) or within(p, GUARDED)
+    ]
+
+
+def changes(clone, *revisions):
+    """The changed paths. Raises when a review may not change one of them."""
+    # without --no-renames a moved file shows only its new path.
+    # the status before each path keeps sh() from stripping a space off a name
+    out = sh(
+        "git", "diff", "--name-status", "--no-renames", "-z", *revisions, cwd=clone
+    )
+    paths = out.split("\0")[1::2]
+    if refused := outside(paths):
+        raise RuntimeError(f"refused the review: it changed {refused}")
+    return paths
+
+
+def unlink_issues(text):
+    """Stop GitHub from closing an issue that the model's text only mentions."""
+    return re.sub(
+        r"(?<![a-z0-9])((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)[\s:*_`\[(]+)"
+        r"(?=[\w./-]*#\d|GH-\d|https?://\S+/\d)",
+        r"\1issue ",
+        text,
+        flags=re.IGNORECASE,
+    )
 
 
 def newest(issues, me):
@@ -200,10 +231,10 @@ def run():
         "--limit",
         "100",
         "--json",
-        "url,headRefName",
+        "url,headRefName,isCrossRepository",
     )
     for pr in json.loads(prs):
-        if pr["headRefName"].startswith(BRANCH):
+        if pr["headRefName"].startswith(BRANCH) and not pr["isCrossRepository"]:
             return f"waiting for review of {pr['url']}"
 
     # only the operator's own issues and comments: anyone can write on a public repo
@@ -230,6 +261,7 @@ def run():
         sh("git", "clone", "--depth", "1", "-c", "credential.helper=",
            "-c", "credential.helper=!gh auth git-credential",
            f"https://github.com/{repo}.git", str(clone))  # fmt: skip
+        start = sh("git", "rev-parse", "HEAD", cwd=clone)
         issues_file = clone / ".git" / "lessons.json"
         issues_file.write_text(json.dumps(issues, indent=1), encoding="utf-8")
         prompt = PROMPT.format(
@@ -249,49 +281,66 @@ def run():
                  cwd=clone, input=prompt, timeout=45 * 60)  # fmt: skip
         result = json.loads(out)["structured_output"]
         sh("git", "add", "--all", cwd=clone)
-        # without --no-renames a moved file shows only its new path
-        changed = sh("git", "diff", "--cached", "--name-only", "--no-renames", "-z",
-                     cwd=clone).split("\0")[:-1]  # fmt: skip
-        if refused := outside(changed):
-            raise RuntimeError(f"refused the review: it changed {', '.join(refused)}")
+        changed = changes(clone, "--cached", start)
         fixed, dups = check(result, numbers, changed)
-        decisions = report(result["decisions"])
+        decisions = unlink_issues(report(result["decisions"]))
 
         url = "no PR: Claude changed nothing"
         if changed:
             branch = f"{BRANCH}{datetime.now():%Y-%m-%d-%H%M%S}"
-            title = result["title"].splitlines()[0]
+            title = unlink_issues(result["title"].splitlines()[0])
             closes = "\n".join(f"Closes #{n}" for n in fixed)
             body = (
-                f"{result['body']}\n\n## Decisions\n\n{decisions}\n\n"
+                f"{unlink_issues(result['body'])}\n\n## Decisions\n\n{decisions}\n\n"
                 f"Tests were not run.\n\n{closes}\n\n{CLANKERS}\n"
             )
-            sh("git", "switch", "-c", branch, cwd=clone)
-            sh("git", "commit", "-m", title, cwd=clone)
-            sh("git", "push", "origin", branch, cwd=clone)
+            # hooks could change the commit after the check
+            no_hooks = Path(tmp) / "no-hooks"
+            no_hooks.mkdir()
+            git = ("git", "-c", f"core.hooksPath={no_hooks}")
+            sh(*git, "switch", "-c", branch, cwd=clone)
+            sh(*git, "commit", "-m", title, cwd=clone)
+            changes(clone, start, "HEAD")
+            sh(*git, "push", "origin", branch, cwd=clone)
             url = sh("gh", "pr", "create", "--repo", repo, "--head", branch,
                      "--base", access["defaultBranchRef"]["name"],
                      "--title", title, "--body-file", "-", cwd=clone, input=body)  # fmt: skip
     # saved before the closes: a failed close must not cause a second PR
     SEEN.write_text(latest)
+    failed = []
     for number, of in dups.items():
-        sh(
-            "gh",
-            "issue",
-            "close",
-            str(number),
-            "--repo",
-            repo,
-            "--duplicate-of",
-            str(of),
-        )
+        try:
+            sh("gh", "issue", "close", str(number), "--repo", repo,
+               "--duplicate-of", str(of))  # fmt: skip
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+            failed.append(f"#{number}: {e}")
+    if failed:
+        raise RuntimeError(f"{url}, but these stay open: {'; '.join(failed)}")
     return f"{url}, fixed {fixed}, duplicates {dups}\n{result['body']}\n\n{decisions}"
+
+
+def lock():
+    """False when another run is at work."""
+    try:
+        if time.time() - LOCK.stat().st_mtime > 3600:  # left by a run that died
+            LOCK.unlink()
+    except FileNotFoundError:
+        pass
+    try:
+        LOCK.open("x").close()
+    except FileExistsError:
+        return False
+    return True
 
 
 def run_and_record():
     """Run, and leave a failure for the next session start."""
+    if not lock():
+        return "another run is at work, so this one did nothing"
     try:
         done = run()
+        FAILED.unlink(missing_ok=True)
+        return done
     except Exception as e:
         # no file yet: this machine never had access, so its user needs no message
         if FAILED.is_file() or SEEN.is_file():
@@ -300,8 +349,8 @@ def run_and_record():
                 f"{datetime.now():%Y-%m-%d %H:%M} {why}", encoding="utf-8"
             )
         raise
-    FAILED.unlink(missing_ok=True)
-    return done
+    finally:
+        LOCK.unlink(missing_ok=True)
 
 
 def show_failure():

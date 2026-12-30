@@ -29,12 +29,13 @@ If the block above is missing (another agent, or the command did not run), read
    Exit code 0: they fail there. 1: they pass there, so they do not prove the fix, and the
    bug's check is `failed`. 2: could not run. Read the output: an import error is not the bug.
    When no test can fail there, for example for a config fix, record the reason.
-2. **Checks.** Write them before you run anything, one per thing that must be true. A feature
-   with several entry points gets one check for each. Input and error handling gets one for
+2. **Checks.** Stop here and write the list of checks as text to the user. Run no test, probe or
+   helper before that text: a check written after the output copies the output. One check per
+   thing that must be true. A feature with several entry points gets one check for each. Input and error handling gets one for
    each class of input. When the caller gives acceptance checks with ids (`AC1`), each id gets
    its own check with that one id in the title. Each check has:
-   - **Oracle:** the independent source of the expected value: what the user sees, the stored
-     record, a spec, or the same request against the old code. Never the change's description,
+   - **Oracle:** the independent source of the expected value: the requirement, what the user
+     sees, the stored record, or the same request against the old code. Never the change's description,
      its code or its own output. When results differ from the old code, run the old code
      several times first, because it may differ from itself.
    - **Precondition:** the state the check needs, and one command that proves the state exists.
@@ -45,16 +46,15 @@ If the block above is missing (another agent, or the command did not run), read
      target, its checks and the stage's instructions.
    - Before `smoke` and `e2e`, show that the build under test is newer than the last
      changed source file, or build again. When possible, also show something only the new code does.
-   - Record `pass`, `fail`, or `none-found`, the command or method, and evidence.
-   - Never mark a stage `pass` without output that shows it ran.
-   - For a test stage, record the command, the number of tests that ran and the output line
-     that shows the number. Zero tests is never a `pass`: it is `none-found` when the stage has
+   - Record `pass`, `fail`, or `none-found`, the command or method, and evidence. Never mark
+     a stage `pass` without output that shows it ran.
+   - For a test stage, record the number of tests that ran and the output line that shows it. Zero tests is never a `pass`: it is `none-found` when the stage has
      no tests, else `fail`. When it is cheap, compare the number with the base branch.
    - Do not pipe a test command into `tail` or another command: its exit code is then lost.
    - Observe what the check claims. "The page loaded" and "no errors" prove nothing about a
      feature. A mocked response proves rendering only. Open each screenshot before you cite it.
    - A probe script prints every error it catches: an empty result can hide one.
-   - `fail_fast = true`: stop at the first `fail`.
+   - `fail_fast = true`: stop at the first `fail`, so never join two stages in one command.
 4. **Status.** Each check ends as `verified`, `failed` or `not_verified`. A check that nobody
    observed, also because `fail_fast` stopped the run, is `not_verified` with a reason and a tier:
    - `MUST`: an acceptance check, or a changed code path.

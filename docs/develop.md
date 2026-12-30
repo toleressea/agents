@@ -13,7 +13,7 @@ Skills are in [plugins/tol/skills](../plugins/tol/skills) and commands are in
 and is named `test_*.py`.
 [scenarios](../scenarios/README.md) holds fixed runs that show how the skills behave.
 
-Run every check the same way [CI](../.github/workflows/check.yml) does:
+Run every check (no CI runs them yet):
 
 ```
 python3 scripts/check.py

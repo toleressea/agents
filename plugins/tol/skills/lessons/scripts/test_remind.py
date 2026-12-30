@@ -52,6 +52,7 @@ CASES = [
     ("recorded earlier", [TYPED], "Lessons: already recorded in #3", []),
     ("closed before", [TYPED, said("x\nLessons: none"), said("more")], "", []),
     ("closed by a draft", [TYPED, tool("Bash", command='python3 "a/file_lesson.py" draft x')], "", []),
+    ("only a test of the script", [TYPED, tool("Bash", command="pytest test_file_lesson.py")], "", ["review"]),
     ("later stays open", [TYPED, said("Lessons: later")], "", ["review"]),
     ("a use after the answer", [TYPED, said("Lessons: none"), CALLED], "", ["test"]),
     ("asked a moment ago", [TYPED, asked(5), said("Lessons: later")], "", []),

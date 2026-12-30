@@ -16,6 +16,7 @@ USE = re.compile(
     r"^\s*<command-(?:message|name)>.*?<command-name>/?tol:([\w-]+)", re.DOTALL
 )
 ANSWER = re.compile(r"^\W*Lessons?:\W*(?:none|already)\b", re.MULTILINE | re.IGNORECASE)
+DRAFT = re.compile(r"file_lesson\.py[\"']?\s+draft\b")
 WORKERS = {"subagent", "workflow", "teammate"}
 
 
@@ -44,7 +45,7 @@ def events(entry):
                 skill = str(call.get("skill") or "")
                 if block.get("name") == "Skill" and skill.startswith("tol:"):
                     yield "used", skill[4:]
-                elif "file_lesson.py" in str(call.get("command")):
+                elif DRAFT.search(str(call.get("command"))):
                     yield "closed", ""
 
 

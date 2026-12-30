@@ -66,18 +66,33 @@ Set up `workspace`, then take the item through the rest of `order`.
   the spec makes about existing code.
 - **Level:** pass its `review` and `test` text to those phases with the slot's instructions.
   When the correctness lens is off, a light item gets the configured lenses. Raise the level
-  when the work shows a reason, or when a changed file matches `deep_paths`. A raised item
-  stops before its next code change and goes back to `design`.
+  when the work shows a reason, or when a changed file matches `deep_paths`. An item
+  raised to deep stops before its next code change and goes back to `design`.
 - **A deep item** needs two approvals through `ask`. After `design`: show the design, the main
-  option it rejects and how to undo the change (`approved_approach`). After the last test
+  option it rejects and how to undo the change (`approved_approach`). The same answer serves a
+  `design` gate. After the last test
   round: show the evidence per acceptance check, the gaps and the open risks
   (`approved_result`). An answer that is not a clear yes leaves the field empty. In a headless
   run, end your turn with the open question.
 - **Gate:** after a phase listed in `gates`, show its output, `ask` and wait.
   Keep other items moving.
+- **Proof for a bug:** after `implement`, run this yourself from the folder the tests run in:
+  `python3 "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/fails_on_base.py" --expect "<text only the bug prints>" <commit before the fix> <test files> -- <test command>`.
+  Exit 0: store the `line:` it prints in `base_proof` as `fails`. Exit 1: back to the
+  implementer. Exit 2: read the output and correct the call. When no test can fail, store
+  `none` with the reason. `test` reuses this result unless the test changed.
+- **Review:** say that changes are expected, so an empty scope is an error. `review: error` is
+  not a clean review: record it and run the round again.
+- **Test:** pass the acceptance checks with their ids, and record every check with its `ac`. For
+  a repeated test, build the list from the checks in the record: each one runs again or
+  becomes a gap.
 - **Findings:** check each one against the code before you act on it, since reviewers are
-  wrong at times. Send accepted findings to an agent to fix, then run review and test again
-  on what changed. After `rounds`, stop and list what is open.
+  wrong at times. Send accepted findings to an agent, never fix them yourself. Then review the
+  fix: give its commits and the earlier findings, and say it is a fix. A deep item also gets
+  its configured lenses again. Test what changed. Run the full review instead when the diff
+  grew past the planned files, added a dependency, or changed data or permissions.
+- **Stop fixing** after `rounds`, or when the script prints `STOP`. Show what is open and
+  propose a smaller change that ends the cycle.
 - **`stops`** pause the item at any time.
 - **A choice the scope did not settle:** take the smaller, reversible option and record it in
   `decisions` with `by: "orchestrator"`. Use `by: "user"` only for what the user really said.
@@ -88,8 +103,8 @@ or `ask` the user to accept the gap. Never change an entry only to get past a re
 ## 4. Finish
 
 Leave the branch unmerged and unpushed. In a few lines, give the user: the branch, each item
-with its result and its evidence, decisions you made for them, what is open, and what went
-badly in the run that a config change would prevent.
+with its result and its evidence, the gaps, decisions you made for them, what is open, and
+what went badly in the run, merged by cause from the agents' reports.
 
 ## After an interruption
 

@@ -1,4 +1,7 @@
+import contextlib
+import io
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -6,10 +9,23 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
+
+import fails_on_base
 
 SCRIPT = Path(__file__).with_name("fails_on_base.py")
 PY = sys.executable
 TEST = "from calc import add\nassert add(2, 2) == 4, 'wrong sum'\n"
+
+
+def link(target, path):
+    """A folder link. Windows needs no rights for a junction."""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(path))
+    else:
+        path.symlink_to(target)
 
 
 class FailsOnBaseTest(unittest.TestCase):
@@ -72,9 +88,9 @@ class FailsOnBaseTest(unittest.TestCase):
             self.git("ls-files", "--stage"),
         ]
 
-    def prove(self, *args, cwd=None, env=None):
+    def prove(self, *args, cwd=None, env=None, expect="wrong sum"):
         r = subprocess.run(
-            [PY, SCRIPT, *args],
+            [PY, SCRIPT, "--expect", expect, *args],
             check=False,
             cwd=cwd or self.repo,
             env=self.env | (env or {}),
@@ -92,9 +108,31 @@ class FailsOnBaseTest(unittest.TestCase):
     def test_fails_on_base(self):
         code, out = self.prove("HEAD~1", "new test.py", "--", PY, "new test.py")
         self.assertEqual(code, 0, out)
-        self.assertIn("AssertionError: wrong sum", out)
         self.assertIn("exit code 1", out)
-        self.assertIn("import error", out)
+        self.assertTrue(out.endswith("\nline: AssertionError: wrong sum\n"), out)
+
+    def test_a_failure_without_the_expected_text_is_not_proof(self):
+        for command, shown in (
+            ([PY, "tset.py"], "tset.py"),
+            ([PY, "-c", "import calc, no_such_helper"], "no_such_helper"),
+            ([PY, "-c", "print('Ran 0 tests'); raise SystemExit(5)"], "Ran 0 tests"),
+        ):
+            code, out = self.prove("HEAD~1", "new test.py", "--", *command)
+            self.assertEqual(code, 2, out)
+            self.assertIn("NOT PROVEN", out)
+            self.assertIn(shown, out)
+
+    def test_expected_text_counts_only_with_a_failure(self):
+        code, out = self.prove(
+            "HEAD~1", "new test.py", "--", PY, "-c", "print('wrong sum')"
+        )
+        self.assertEqual(code, 1, out)
+
+    def test_expected_text_is_found_above_the_printed_end(self):
+        long = "print('wrong sum'); print('x\\n' * 500); raise SystemExit(1)"
+        code, out = self.prove("HEAD~1", "new test.py", "--", PY, "-c", long)
+        self.assertEqual(code, 0, out)
+        self.assertIn("line: wrong sum", out)
 
     def test_passes_on_base(self):
         code, out = self.prove("HEAD", "new test.py", "--", PY, "new test.py")
@@ -104,14 +142,16 @@ class FailsOnBaseTest(unittest.TestCase):
     def test_uncommitted_test_file_is_used(self):
         self.write("new test.py", TEST.replace("wrong sum", "edited"))
         self.before = self.state()
-        code, out = self.prove("HEAD~1", "new test.py", "--", PY, "new test.py")
+        code, out = self.prove(
+            "HEAD~1", "new test.py", "--", PY, "new test.py", expect="edited"
+        )
         self.assertEqual(code, 0, out)
-        self.assertIn("edited", out)
 
     def test_could_not_run(self):
         ok = ["--", PY, "new test.py"]
         for args, message in (
             (["nope", "new test.py", *ok], "nope is not a commit"),
+            (["-1", "new test.py", *ok], "-1 is not a commit"),
             (["HEAD~1", "missing.py", *ok], "missing.py is not in the checkout"),
             (["HEAD~1", str(SCRIPT), *ok], "outside the repo"),
             (["HEAD~1", ".", *ok], "is a folder"),
@@ -122,6 +162,74 @@ class FailsOnBaseTest(unittest.TestCase):
             code, out = self.prove(*args)
             self.assertEqual(code, 2, out)
             self.assertIn(message, out)
+        code, out = self.prove("HEAD~1", "new test.py", *ok, expect=" ")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--expect", out)
+
+    def test_a_tool_only_the_checkout_has_is_not_used(self):
+        tool = self.repo / "tools" / ("tool.bat" if os.name == "nt" else "tool")
+        self.write(f"tools/{tool.name}", "#!/bin/sh\n")
+        shutil.copy2(tool, self.repo / tool.name)
+        tool.chmod(0o755)
+        self.before = self.state()
+        for name in (f"tools/{tool.name}", tool.name):
+            code, out = self.prove("HEAD~1", "new test.py", "--", name)
+            self.assertEqual(code, 2, out)
+            self.assertIn("command not found", out)
+            self.assertIn("full path", out)
+        code, out = self.prove("HEAD~1", "new test.py", "--", str(tool))
+        self.assertNotIn("command not found", out)
+
+    def test_folder_that_does_not_exist_on_base(self):
+        (self.repo / "sub dir").mkdir()
+        code, out = self.prove(
+            "HEAD~1", "../new test.py", "--", PY, "-V", cwd=self.repo / "sub dir"
+        )
+        self.assertEqual(code, 2, out)
+        self.assertIn("current folder does not exist on base", out)
+
+    def test_file_behind_a_link_out_of_the_worktree(self):
+        outside, tree = self.temp.parent / "outside", self.temp.parent / "tree"
+        outside.mkdir()
+        tree.mkdir()
+        (outside / "test_a.py").write_text("keep")
+        link(outside, tree / "linked")
+        self.write("linked/test_a.py", "new")
+        with self.assertRaisesRegex(fails_on_base.CannotRun, "leaves the worktree"):
+            fails_on_base.place(self.repo / "linked/test_a.py", self.repo, tree)
+        self.assertEqual((outside / "test_a.py").read_text(), "keep")
+
+    def test_unexpected_crash_is_not_a_pass(self):
+        with (
+            mock.patch.object(fails_on_base, "prove", side_effect=RuntimeError("bang")),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            code = fails_on_base.main(["--expect", "x", "HEAD", "a", "--", "b"])
+        self.assertEqual(code, 2)
+        self.assertIn("bang", out.getvalue())
+
+    def test_failed_cleanup_keeps_the_result(self):
+        # autospec keeps the folder object alive, its finalizer would clean up
+        out = io.StringIO()
+        with (
+            contextlib.chdir(self.repo),
+            mock.patch.dict(os.environ, self.env),
+            mock.patch.object(tempfile, "tempdir", str(self.temp)),
+            mock.patch.object(tempfile.TemporaryDirectory, "cleanup", autospec=True),
+            mock.patch.object(fails_on_base.time, "sleep"),
+            mock.patch.object(fails_on_base.signal, "signal"),
+            contextlib.redirect_stdout(out),
+        ):
+            args = ["--expect", "wrong sum", "HEAD~1", "new test.py"]
+            code = fails_on_base.main([*args, "--", PY, "new test.py"])
+        out = out.getvalue()
+        self.assertEqual(code, 0, out)
+        self.assertLess(out.index("FAILS ON BASE"), out.index("CLEANUP FAILED"))
+        folder = next(self.temp.iterdir())
+        self.assertIn(folder.as_posix(), out)
+        command = out.split("run: ")[1].strip()
+        subprocess.run(["sh", "-c", command], check=True, env=self.env)
+        self.assert_clean()
 
     def test_outside_a_repo(self):
         code, out = self.prove("HEAD", "x", "--", PY, cwd=self.temp.parent)
@@ -132,7 +240,14 @@ class FailsOnBaseTest(unittest.TestCase):
         self.before = self.state()
         show = "import os; raise SystemExit(' '.join(sorted(os.listdir())))"
         code, out = self.prove(
-            "HEAD~1", "old test.py", "renamed.py", "--", PY, "-c", show
+            "HEAD~1",
+            "old test.py",
+            "renamed.py",
+            "--",
+            PY,
+            "-c",
+            show,
+            expect="renamed.py",
         )
         self.assertEqual(code, 0, out)
         self.assertIn("calc.py renamed.py\n", out)
@@ -144,10 +259,11 @@ class FailsOnBaseTest(unittest.TestCase):
         self.write("sub dir/test_a.py", "raise SystemExit('ran in sub')\n")
         self.before = self.state()
         code, out = self.prove(
-            "HEAD~1", "test_a.py", "--", PY, "test_a.py", cwd=self.repo / "sub dir"
+            *("HEAD~1", "test_a.py", "--", PY, "test_a.py"),
+            cwd=self.repo / "sub dir",
+            expect="ran in sub",
         )
         self.assertEqual(code, 0, out)
-        self.assertIn("ran in sub", out)
 
     def test_hook_and_git_variables_cannot_reach_the_checkout(self):
         hook = self.repo / ".git" / "hooks" / "post-checkout"
@@ -160,27 +276,30 @@ class FailsOnBaseTest(unittest.TestCase):
             "--",
             PY,
             "-c",
-            "import os; raise SystemExit(5 if os.system('git rm --quiet calc.py') == 0 else 6)",
+            "import os; raise SystemExit('removed' if os.system('git rm --quiet calc.py') == 0 else 6)",
             env={
                 "GIT_DIR": str(self.repo / ".git"),
                 "GIT_WORK_TREE": str(self.repo),
                 "GIT_INDEX_FILE": str(self.repo / ".git" / "index"),
             },
+            expect="removed",
         )
         self.assertEqual(code, 0, out)
-        self.assertIn("exit code 5", out)
         self.assertFalse((self.repo / "hooked").exists())
 
     def test_read_only_files_are_removed(self):
-        lock = "import os,stat; os.mkdir('d'); open('d/f','w').close(); os.chmod('d/f',stat.S_IREAD); os.chmod('d',0o500); raise SystemExit(3)"
-        code, out = self.prove("HEAD~1", "new test.py", "--", PY, "-c", lock)
+        lock = "import os,stat; os.mkdir('d'); open('d/f','w').close(); os.chmod('d/f',stat.S_IREAD); os.chmod('d',0o500); raise SystemExit('made')"
+        code, out = self.prove(
+            "HEAD~1", "new test.py", "--", PY, "-c", lock, expect="made"
+        )
         self.assertEqual(code, 0, out)
-        self.assertIn("exit code 3", out)
 
     def test_file_still_open_after_the_command(self):
         hold = "import time; f = open('held', 'w'); time.sleep(2)"
-        start = f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {hold!r}]); raise SystemExit(1)"
-        code, out = self.prove("HEAD~1", "new test.py", "--", PY, "-c", start)
+        start = f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {hold!r}]); raise SystemExit('began')"
+        code, out = self.prove(
+            "HEAD~1", "new test.py", "--", PY, "-c", start, expect="began"
+        )
         self.assertEqual(code, 0, out)
 
     def test_timeout_stops_the_command_and_its_children(self):
@@ -204,7 +323,7 @@ class FailsOnBaseTest(unittest.TestCase):
             flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
             stop = signal.CTRL_BREAK_EVENT
         process = subprocess.Popen(
-            [PY, SCRIPT, "HEAD~1", "new test.py", "--"]
+            [PY, SCRIPT, "--expect", "x", "HEAD~1", "new test.py", "--"]
             + [PY, "-c", "import time; open('started', 'w'); time.sleep(50)"],
             cwd=self.repo,
             env=self.env,

@@ -1,18 +1,22 @@
 """Run new or changed tests against the base commit, to prove they can fail.
 
-usage: fails_on_base.py [--timeout SECONDS] <base commit> <test file>... -- <command> [<argument>...]
+usage: fails_on_base.py --expect TEXT [--timeout SECONDS] <base commit> <test file>... -- <command>...
 
 Makes a temporary detached worktree at the base commit, copies only the given files into
 it, runs the command there in the same subfolder as the current one, prints the end of the
-output and the exit code, and removes the worktree. A given file that no longer exists in
+output and the result, and removes the worktree. A given file that no longer exists in
 the checkout is removed from the worktree too, so list both names of a renamed file.
 
-Exit codes: 0 the command fails on base, 1 it passes on base, 2 it could not run.
-It cannot tell an import error from the bug: read the output.
+TEXT is what only the bug's own failure prints, such as the wrong value. Without it, a
+missing import or a wrong path would look like the bug.
+
+Exit codes: 0 the command fails on base with TEXT in its output, 1 it passes on base,
+2 it could not run, or it failed without TEXT.
 """
 
 import argparse
 import collections
+import contextlib
 import os
 import shutil
 import signal
@@ -22,8 +26,9 @@ import tempfile
 import time
 from pathlib import Path
 
-FAILS, PASSES, NO_RUN = 0, 1, 2
+FAILS, PASSES, NO_PROOF = 0, 1, 2
 WINDOWS = os.name == "nt"
+STOPS = ("SIGTERM", "SIGHUP", "SIGBREAK")
 
 
 class CannotRun(Exception):
@@ -78,14 +83,11 @@ def place(name, top, tree):
 
 def find(program, cwd, env):
     """The program's full path. Windows needs it for npm.cmd and for relative paths."""
-    if os.path.dirname(program):
-        # an ignored tool such as .venv/bin/python exists only in the checkout
-        for folder in (cwd, Path.cwd()):
-            if found := shutil.which(str(folder / program)):
-                return found
-    elif found := shutil.which(program, path=env.get("PATH")):
-        return found
-    raise CannotRun(f"command not found: {program}")
+    # Windows also searches the current folder, which must not be the checkout
+    with contextlib.chdir(cwd):
+        if found := shutil.which(program, path=env.get("PATH")):
+            return os.path.abspath(found)
+    raise CannotRun(f"command not found: {program}. Not on base? Give the full path")
 
 
 def stop(process):
@@ -129,27 +131,29 @@ def run(command, cwd, env, log, timeout):
             raise
 
 
-def remove(temp, tree, top, env):
-    """Remove the worktree and its folder. Returns False when files are still in use."""
-
-    def unlock(_func, path, _error):  # read-only files and folders
-        try:
-            os.chmod(os.path.dirname(path), 0o700)
-            if not os.path.islink(path):
-                os.chmod(path, 0o700)
-        except OSError:
-            pass
-
-    handler = {"onexc" if sys.version_info >= (3, 12) else "onerror": unlock}
+def clean_up(temp, tree, top, env):
+    """Remove the worktree and its folder. Never raises, so the result is not lost."""
     for attempt in range(20):  # Windows keeps files locked for a moment
-        shutil.rmtree(temp, **handler)
-        if not temp.exists():
+        with contextlib.suppress(RecursionError):  # Python 3.11, a locked file
+            temp.cleanup()
+        if not os.path.exists(temp.name):
             break
         time.sleep(min(0.05 * attempt, 0.5))
-    # not `git worktree prune`, which would also drop other worktrees that are offline
-    if os.path.normcase(tree) in worktrees(top, env):
-        git("worktree", "remove", "--force", "--force", str(tree), env=env, cwd=top)
-    return not temp.exists()
+    try:
+        if os.path.exists(temp.name):
+            raise CannotRun("files are in use")
+        # not `git worktree prune`, which would also drop other worktrees that are offline
+        if os.path.normcase(tree) in worktrees(top, env):
+            remove = ("worktree", "remove", "--force", "--force", str(tree))
+            git(*remove, env=env, cwd=top)
+    except CannotRun as e:
+        folder = Path(temp.name).as_posix()
+        delete = "import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)"
+        print(
+            f"CLEANUP FAILED: {folder}: {e}. When nothing uses it, run: "
+            f'python3 -c "{delete}" "{folder}" && git -C "{top.as_posix()}" '
+            f'worktree remove --force --force "{tree.as_posix()}"'
+        )
 
 
 def worktrees(top, env):
@@ -157,62 +161,73 @@ def worktrees(top, env):
     return [os.path.normcase(Path(x[9:])) for x in lines if x.startswith("worktree ")]
 
 
-def prove(base, files, command, timeout):
+def report(code, log, expect, sha, timeout):
+    """Print the end of the output and the result. Returns the exit code."""
+    with open(log, encoding="utf-8", errors="replace") as f:
+        # the last match: a traceback shows the source line before the message
+        found = collections.deque((x.strip() for x in f if expect in x), maxlen=1)
+        f.seek(0)
+        print("".join(collections.deque(f, maxlen=60)).rstrip())
+    print("---")
+    if code is None:
+        print(f"COULD NOT RUN: stopped after {timeout:g} seconds on base {sha[:12]}")
+        return NO_PROOF
+    if code == 0:
+        print(f"PASSES ON BASE {sha[:12]}: exit code 0")
+        print(
+            "These tests do not prove the fix. Check that tests ran, and that they load the "
+            "code from their own folder, not from an installed copy of the checkout."
+        )
+        return PASSES
+    if not found:
+        print(f"NOT PROVEN on base {sha[:12]}: exit code {code}, without {expect!r}")
+        print("Read the output: is this the bug, or did the tests not run?")
+        return NO_PROOF
+    print(f"FAILS ON BASE {sha[:12]}: exit code {code}")
+    print(f"line: {found[0]}")
+    return FAILS
+
+
+def prove(base, files, command, expect, timeout):
     env = clean_env()
     top = Path(git("rev-parse", "--show-toplevel", env=env)).resolve()
     try:
-        ref = base + "^{commit}"
-        sha = git("rev-parse", "--verify", "--end-of-options", ref, env=env)
+        sha = git("rev-parse", "--verify", base + "^{commit}", env=env)
     except CannotRun as e:
         raise CannotRun(f"{base} is not a commit") from e
-    temp = Path(tempfile.mkdtemp(prefix="fails-on-base-")).resolve()
-    tree = temp / "tree"
-    log = temp / "output.txt"
+    temp = tempfile.TemporaryDirectory(
+        prefix="fails-on-base-", ignore_cleanup_errors=True
+    )
+    tree = Path(temp.name).resolve() / "tree"
     try:
         # an empty hooks folder: a post-checkout hook could change the main checkout
-        (temp / "hooks").mkdir()
-        hooks = f"core.hooksPath={temp / 'hooks'}"
+        hooks = tree.with_name("hooks")
+        hooks.mkdir()
         add = ("worktree", "add", "--quiet", "--detach", str(tree), sha)
-        git("-c", hooks, *add, env=env, cwd=top)
+        git("-c", f"core.hooksPath={hooks}", *add, env=env, cwd=top)
         copied = [place(f, top, tree) for f in files]
         if not any(copied):
             raise CannotRun("none of the test files exists in the checkout")
         cwd = tree / Path.cwd().resolve().relative_to(top)
         if not cwd.is_dir():
             raise CannotRun("the current folder does not exist on base")
+        log = tree.with_name("output.txt")
         code = run(command, cwd, env, log, timeout)
-        with open(log, encoding="utf-8", errors="replace") as f:
-            print("".join(collections.deque(f, maxlen=60)).rstrip())
+        # before the cleanup, which can fail or be killed
+        return report(code, log, expect, sha, timeout)
     finally:
-        for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
+        for name in ("SIGINT", *STOPS):
             if hasattr(signal, name):
                 signal.signal(getattr(signal, name), signal.SIG_IGN)
-        if not remove(temp, tree, top, env):
-            print(f"WARNING: files in use, delete this folder yourself: {temp}")
-    print("---")
-    if code is None:
-        print(f"COULD NOT RUN: stopped after {timeout:g} seconds on base {sha[:12]}")
-        return NO_RUN
-    if code:
-        print(f"FAILS ON BASE {sha[:12]}: exit code {code}")
-        print("Read the output: an import error or a missing tool is not the bug.")
-        return FAILS
-    print(f"PASSES ON BASE {sha[:12]}: exit code 0")
-    print(
-        "These tests do not prove the fix. Check that tests ran, and that they load the "
-        "code from their own folder, not from an installed copy of the checkout."
-    )
-    return PASSES
-
-
-def interrupt(*_):
-    raise KeyboardInterrupt
+        clean_up(temp, tree, top, env)
 
 
 def main(argv):
     parser = argparse.ArgumentParser(
-        usage="fails_on_base.py [--timeout SECONDS] <base> <test file>... -- <command>..."
+        usage="fails_on_base.py --expect TEXT [--timeout SECONDS] <base> <test file>... "
+        "-- <command>..."
     )
+    parser.add_argument("--expect", required=True)
     parser.add_argument("--timeout", type=float, default=100)
     parser.add_argument("base")
     parser.add_argument("files", nargs="+")
@@ -220,18 +235,20 @@ def main(argv):
     args, command = parser.parse_args(argv[:split]), argv[split + 1 :]
     if not command:
         parser.error("give the test command after --")
-    for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
+    if not args.expect.strip():
+        parser.error("--expect needs text that the bug's failure prints")
+    for name in STOPS:
         if hasattr(signal, name):
-            signal.signal(getattr(signal, name), interrupt)
+            signal.signal(getattr(signal, name), signal.default_int_handler)
     try:
-        return prove(args.base, args.files, command, args.timeout)
+        return prove(args.base, args.files, command, args.expect, args.timeout)
     except KeyboardInterrupt:
         print("COULD NOT RUN: interrupted")
     except Exception as e:  # noqa: BLE001  # a crash would exit 1, which means "passes"
         print(f"COULD NOT RUN: {e if isinstance(e, CannotRun) else repr(e)}")
-    return NO_RUN
+    return NO_PROOF
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     sys.exit(main(sys.argv[1:]))

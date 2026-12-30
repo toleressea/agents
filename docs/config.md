@@ -71,6 +71,21 @@ An unknown key or a missing skill stops the run. So does a key with any characte
 letters, digits, `_` and `-`. It never falls back to a default without
 telling you.
 
+## Block the stash and .env reads
+
+A hook can stop two mistakes before they happen: `git stash`, which every worktree of a clone
+shares, and a direct read of a `.env` file. It is off until your own file turns it on:
+
+```toml
+# ~/.agents/config/tol/command-guard.toml
+enabled = true
+```
+
+A repo cannot turn it on or off. It checks the Bash, PowerShell, Read and Grep tools. Templates
+such as `.env.example` can be read, and so can a command that only passes the file on
+(`--env-file .env`, `source .env`). It stops mistakes, not an attacker: a script, a git alias or
+a variable gets past it. It needs `python3` 3.11 or newer.
+
 ## The composite skills
 
 Each file lists the settings and their defaults:

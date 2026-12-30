@@ -75,10 +75,12 @@ def lessons(model):
             out = real_sh(*cmd, **kw)
             used = json.loads(out)
             print(f"cost ${used['total_cost_usd']:.2f}, {list(used['modelUsage'])}")
-            got = {
-                str(d["number"]): {k: d[k] for k in ("decision", "of") if k in d}
-                for d in used["structured_output"]["decisions"]
-            }
+            got = {}
+            for d in used["structured_output"]["decisions"]:
+                got[str(d["number"])] = {"decision": d["decision"]}
+                # check() reads `of` for a duplicate only
+                if d["decision"] == "duplicate":
+                    got[str(d["number"])]["of"] = d.get("of")
             for n, want in expected.items():
                 mark = "ok  " if got.get(n) == want else "DIFF"
                 print(f"{mark} #{n}: expected {want}, got {got.get(n)}")
@@ -95,13 +97,14 @@ def lessons(model):
             ("issue", "list"): issues,
         }[cmd[1:3]]
 
-    state = Path(tempfile.mkdtemp(prefix="tol-lessons-"))
-    daily.STATE, daily.SEEN = state, state / "seen-at"
-    daily.FAILED, daily.LOCK = state / "failed", state / "lock"
     daily.sh = sh
     daily.load_config = lambda: real_config() | {"model": model}
     sys.stdout.reconfigure(encoding="utf-8")
-    print(daily.run_and_record())
+    with tempfile.TemporaryDirectory(prefix="tol-lessons-") as tmp:
+        state = Path(tmp)
+        daily.STATE, daily.SEEN = state, state / "seen-at"
+        daily.FAILED, daily.LOCK = state / "failed", state / "lock"
+        print(daily.run_and_record())
 
 
 if __name__ == "__main__":

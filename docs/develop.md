@@ -11,6 +11,7 @@ claude --plugin-dir plugins/tol
 Skills are in [plugins/tol/skills](../plugins/tol/skills) and commands are in
 [plugins/tol/commands](../plugins/tol/commands). Each test file sits next to the script it tests
 and is named `test_*.py`.
+[scenarios](../scenarios/README.md) holds fixed runs that show how the skills behave.
 
 Run every check the same way [CI](../.github/workflows/check.yml) does:
 

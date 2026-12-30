@@ -84,10 +84,10 @@ In git: the commit `feat: find notes by title` keeps its id, the fix is a new co
 ## 4. Headless run
 
 Setup: `python3 scenarios/setup.py`, then run this in Bash in the printed folder. Git Bash on
-Windows needs `MSYS_NO_PATHCONV=1`, or it turns the command into a path.
+Windows needs `MSYS2_ARG_CONV_EXCL="/tol:"`, or it turns the slash command into a path.
 
 ```
-TOL_LESSONS_RUN=1 MSYS_NO_PATHCONV=1 claude -p '/tol:orchestrate slug() in notes.py leaves hyphens at both ends and doubles them: "Hello, World!" gives "hello--world-". It must give "hello-world".' \
+TOL_LESSONS_RUN=1 MSYS2_ARG_CONV_EXCL="/tol:" claude -p '/tol:orchestrate slug() in notes.py leaves hyphens at both ends and doubles them: "Hello, World!" gives "hello--world-". It must give "hello-world".' \
   --plugin-dir <repo>/plugins/tol --model sonnet --output-format json \
   --strict-mcp-config --no-session-persistence --permission-mode acceptEdits \
   --allowedTools Bash PowerShell Agent Skill \

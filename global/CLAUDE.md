@@ -138,7 +138,8 @@ Scan the drafted reply and fix:
 - Pin GitHub Actions to the commit SHA, not the version tag.
 - Before posting or sending durable content others will read (forge issues,
   PRs, and comments; Slack messages; Notion pages;
-  and the like), show me the content first.
+  and the like), show me the content first. Exception: lesson issues that
+  `tol:lessons` files. My `confirm` setting there decides.
 - Never read .env files or other secret stores. Reference them in commands that
   consume them directly.
 - Use `jq`, not `node -e`, to parse JSON in a shell environment.

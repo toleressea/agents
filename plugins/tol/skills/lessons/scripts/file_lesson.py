@@ -1,7 +1,7 @@
-"""File a lesson as a public GitHub issue, after the user approved its exact text.
+"""File a lesson as a public GitHub issue. With confirm = "ask" the user approves its exact text first.
 
 usage: file_lesson.py draft <file> [comment <issue>]   redact, save and print a draft
-       file_lesson.py file <code>                      file an approved draft
+       file_lesson.py file <code>                      file a draft
 
 <file> is UTF-8: the title, an empty line, the body. A comment is a body only.
 """
@@ -120,9 +120,14 @@ def rules(home):
     ]
 
 
-def redact(text, home=None):
+def redact(text, home=None, names=()):
     found = Counter()
-    for what, pattern, replacement in rules(home or Path.home()):
+    private = [
+        ("private name", re.escape(n.strip()), "[private name]")
+        for n in sorted(names, key=len, reverse=True)
+        if n.strip()  # an empty pattern would match everywhere
+    ]
+    for what, pattern, replacement in rules(home or Path.home()) + private:
         text, n = re.subn(pattern, replacement, text, flags=re.IGNORECASE)
         found[what] += n
     return text, +found
@@ -139,7 +144,9 @@ def show(draft):
         target += f"a comment on issue {draft['issue']}"
     else:
         target += f"a new issue labelled {draft['label']}\n\nTitle: {draft['title']}"
-    print(f"{target}\n\n{draft['body']}\n\n{APPROVE} {code_of(draft)}")
+    ask = load_config()["confirm"] != "off"
+    end = APPROVE if ask else "No approval needed (confirm = off). Next: file"
+    print(f"{target}\n\n{draft['body']}\n\n{end} {code_of(draft)}")
 
 
 def make_draft(path, issue=None):
@@ -155,8 +162,9 @@ def make_draft(path, issue=None):
     body = text.strip().removesuffix(CLANKERS).strip()
     if not body:
         raise ValueError("the text is empty")
-    title, in_title = redact(title.strip())
-    body, in_body = redact(body)
+    names = config.get("private_names", [])
+    title, in_title = redact(title.strip(), names=names)
+    body, in_body = redact(body, names=names)
     draft = {
         "repo": config["repo"],
         "label": config["label"],
@@ -170,7 +178,8 @@ def make_draft(path, issue=None):
     saved.write_text(json.dumps(draft), encoding="utf-8")
     replaced = ", ".join(f"{n} x {what}" for what, n in (in_title + in_body).items())
     print(
-        f"Replaced: {replaced or 'nothing'}. Names of people and projects are not found."
+        f"Replaced: {replaced or 'nothing'}. "
+        "Names that are not in private_names are not found."
     )
     show(draft)
 

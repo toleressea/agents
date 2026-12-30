@@ -3,7 +3,7 @@
 # The daily run reads the shipped and user layers only.
 
 # issues are public, so a repo cannot change where they go or whether you are asked
-protected = ["repo", "label", "confirm"]
+protected = ["repo", "label", "confirm", "private_names"]
 
 # the GitHub repo that holds the skills and their lesson issues
 repo = "toleressea/agents"
@@ -11,6 +11,9 @@ label = "lesson"
 
 # ask: file only after you typed `file <code>`. off: file it at once (the repo is public).
 confirm = "ask"
+
+# removed from every lesson, in any case. For names of private projects and people
+private_names = []
 
 # false: the session hook never starts the daily run
 daily = true

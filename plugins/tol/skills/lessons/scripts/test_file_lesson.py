@@ -231,6 +231,15 @@ class Filing(unittest.TestCase):
         self.refused(code, "changed after")
         self.sh.assert_not_called()
 
+    def test_private_names_are_removed_in_any_case(self):
+        text, found = file_lesson.redact(
+            "MyGame and mygame.exe, My Game Two", names=["my game", "MyGame", " "]
+        )
+        self.assertEqual(
+            "[private name] and [private name].exe, [private name] Two", text
+        )
+        self.assertEqual(3, found["private name"])
+
     def test_confirm_off_counts_from_the_user_layer_only(self):
         code, _ = self.draft()
         repo = self.home / "repo"

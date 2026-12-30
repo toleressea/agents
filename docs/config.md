@@ -57,7 +57,7 @@ it, so it has to repeat the entries of your own file too.
 | `review` | `lenses.correctness`, `fix` |
 | `test` | `fix` |
 | `explore` | `target`, `explore`, `verify`, `triage` |
-| `lessons` | `repo`, `label`, `confirm` |
+| `lessons` | `repo`, `label`, `confirm`, `private_names` |
 | `render-farm` | `approve_long_runs`, `long_run_minutes`, `workers` |
 
 The check does not judge the wording of a replacement. A repo can bind a phase to instructions

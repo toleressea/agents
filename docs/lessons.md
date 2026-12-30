@@ -16,8 +16,9 @@ of a turn. The agent then drafts a lesson, or replies `Lessons: none` or `Lesson
 goes on. After `later` the hook asks again, at most every 30 minutes. It cannot ask when you close the
 session first.
 
-The replacement is a safety net, not a scanner. It knows common secret formats and no names of people
-or projects, and it cannot prove that you read the text, so read it before you approve. A refused
+The replacement is a safety net, not a scanner. It knows common secret formats, but only the names of
+people and projects that you list in `private_names`. It cannot prove that you read the text, so read it
+before you approve. A refused
 draft stays in `~/.agents/lessons/drafts/`.
 
 ## The daily review
@@ -39,12 +40,13 @@ decision for each lesson: fixed, duplicate, covered, declined or needs person. I
 
 ## Change the defaults
 
-Set any of these in `~/.agents/config/tol/lessons.toml`. The scripts read `repo`, `label` and `confirm`
-only from this file, so `confirm=off` on one call has no effect.
+Set any of these in `~/.agents/config/tol/lessons.toml`. The scripts read `repo`, `label`, `confirm`
+and `private_names` only from this file, so `confirm=off` on one call has no effect.
 
 ```toml
 daily = false              # never start the daily review
-confirm = "off"            # file lessons without asking you
+confirm = "off"            # file lessons without asking you: nobody reads them before they are public
+private_names = ["<name>"] # removed from every lesson
 repo = "<you>/<your fork>" # file and review lessons in your own fork
 ```
 

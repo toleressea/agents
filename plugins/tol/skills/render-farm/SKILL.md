@@ -76,6 +76,8 @@ The server on a helper stops itself when the PC has less than 2.5 GB of free mem
 - The PC that encodes text should not render video too: its text model waits behind the clip, and every other PC
   waits for it. Set `sample = false` there. This also keeps the operator's own PC free.
 - One process per PC uses the GPU. A tracker or a text model next to the sampler made both about ten times slower.
+- Collect and encode every new text before the PC that encodes goes away. In one run, a render with a new text waited
+  without an error.
 - Set an end time, and stop giving out jobs that cannot finish and be checked before it.
 - An agent's background commands have a time limit (2 hours in Claude Code, 30 minutes when none is given). Start
   `gen` again after it: finished jobs are skipped. Do not write a detached script that keeps servers alive.

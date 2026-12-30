@@ -62,9 +62,9 @@ style = "Cinematic 1983 fantasy film still, 35mm film grain."
 prompt = "wearing the exact costume from the reference image: a muted dark sand robe with a high draped collar"
 negative = "tight clothing, bright"
 ref = "refs/robe.png"
-fabric = "#2c201e"                 # start from plain cloth in this color, inside the whole mask. Without it the model starts from noise
-start = 0.88                       # how much the model may change that cloth. Below 0.8 it stays flat
-light = 0.4                        # how strongly the film's light and shadow show on the starting cloth
+# fabric = "#2c201e"               # optional: start from plain cloth in this color, to hold the outline. It can make the cloth flat
+# start = 0.88                     # with fabric: how much the model may change that cloth. Below 0.8 it stays flat or gets blurry
+# light = 0.4                      # with fabric: how strongly the film's light and shadow show on the starting cloth
 
 [[edit]]
 name = "throne-robe"

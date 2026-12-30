@@ -3,7 +3,7 @@
 The model (Wan 2.1 VACE 14B) sees the shot with the masked area painted gray, a text, and one reference picture. With
 `fabric`, it also starts from plain cloth in that color, lit like the film, instead of from noise.
 Only the masked area goes back into the film, with its brightness and grain matched to the picture around it. Nothing
-else is corrected, on purpose: see "Flat cloth" in `lessons.md`.
+else is corrected, on purpose: see "Cloth that looks real" in `lessons.md`.
 
 1. **Agree on the wish in words:** setting, colors, what must be covered, what may show. Write it down.
 2. **Pick 3 to 5 scenes that differ:** a close-up, a wide shot, another light, another pose, one with fast movement.
@@ -14,14 +14,16 @@ else is corrected, on purpose: see "Flat cloth" in `lessons.md`.
 5. **Write the garment down once.** Look at the picture the operator approved and name every part of it in the look's
    `prompt`: cloth, **folds**, color, neckline, back, belt (width, material, color, place), skirt length. The same words
    go into every shot. Only `scene` changes.
-6. **Make the reference.** Cut the chosen design out onto white with `track.py cutout`. For close-ups, also save a
-   version with only the upper half. Fix flaws in the reference, because every shot copies them.
+6. **Make the reference from a photo-like picture.** Take the most real-looking frame of an approved render, and cut only
+   the garment out onto white with `track.py cutout`, without face or skin. A flat drawing as reference makes every shot
+   look computer-made. Make one version without the belt for shots that show no belt, or the model draws one anyway. For
+   close-ups, also save a version with only the upper half. Fix flaws, because every shot copies them.
 7. **Compare.** `gen --looks a b c` puts the film on top, then one row per look, with one column per scene. A garment
    must be the same in the whole row before you go on.
 8. **Test in motion.** `gen` a close-up, a wide shot and the hardest type, 2 to 3 seconds each. Put them next to the
    approved picture, and let the operator grade them. Do this again after every change to the recipe.
-9. **Give every shot the same cloth.** Set `fabric` in the look, and per shot where the light differs. Compare all shots
-   with one approved shot for darkness.
+9. **Give every shot the same cloth:** the same reference and the same words. Try without `fabric` first. Compare all shots
+   with one approved shot for folds and darkness. Shots approved early do not follow rules that were agreed on later.
 10. **Do the rest.** In a scene with several camera cuts, start with the hardest one, because it decides whether the
    scene works. For a shot that fails, try in this order: a better mask, better words, another seed, a reference for
    that angle, a shorter range. Render only the shot that has the fault. After three tries, ask the operator: card, blur, cut, or accept it.
@@ -41,17 +43,28 @@ else is corrected, on purpose: see "Flat cloth" in `lessons.md`.
 - **Fast movement:** `join = 0`, and a mask for each short range. Split a range at every camera cut.
 - **Two people** in one shot need two masks and two edits.
 - **Coverage must not jump** between two frames. Compare the outline of the garment in neighbouring frames.
+- **The paint area must reach everything the garment touches,** such as the collar or a boot. The model cannot close a gap
+  outside the mask. Next to bare skin it likes to paint more skin, so the text must say what covers it.
 
 ## Small faults in a good render
 
-Fix these in the pictures in `gen/<edit>/out/`, with a small script per shot. Another render often repairs one place and
-breaks another. `render` notices the change.
+**Cloth and belts come only from the model.** Never draw folds, paste the folds of another shot, or draw belt lines with a
+script. They do not move with the body, and the operator rejected every one of them. For a gap or wrong folds, make the
+mask larger and render again.
 
-- A thin line of skin at an edge, a slit, a pale spot: fill it with the cloth next to it, with its grain and blur.
-- A belt with the wrong number of bands or the wrong height: warp the good part of it.
-- A part of the film that got lost, such as a braid or a hand: put the film's own pixels back, or add a `front` part.
-- One smooth front among gathered ones: fit the front of an approved shot onto this one, and let it follow the body.
-- Copy the edit's `out` folder first. A new render moves the present one to `gen/<edit>/old/`, touch-ups included.
+A small script may change the pictures in `gen/<edit>/out/` for these. `render` notices the change:
+
+- Color or brightness of the whole garment, to match the other shots.
+- A tiny spot or a thin line of skin at an edge, for a few frames.
+- A part of the film that got lost, such as a braid, a hand or a boot: put the film's own pixels back, or add a `front`
+  part. Keep the film's own shoes and jewelry. A newly painted boot had another style and another leg angle.
+
+Copy the edit's `out` folder first. A new render moves the present one to `gen/<edit>/old/`, touch-ups included.
+
+**A small part that repeats, such as a belt:** describe one design exactly ("five identical round brass bars, stacked,
+with a narrow dark gap between them"), cut it out of one good frame as its own reference, and render only that part,
+enlarged, over the finished garment. **This tool cannot do that step yet:** it shows the model the original film around the
+mask, not the finished garment. Until then, describe the belt in the look and render it together with the garment.
 
 ## Removing a person
 

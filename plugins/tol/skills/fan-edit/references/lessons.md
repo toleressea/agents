@@ -48,20 +48,25 @@ From the first film edited this way (4K HEVC, 69 ranges, 37 sound tracks), from 
 - To remove a person, "paint the empty background" put a second copy of another character in their place. One clean
   background picture behind the people in front worked in all five shots, and the operator kept them.
 
-**Flat cloth**
+**Cloth that looks real**
 - The operator sent back 54 of 69 ranges. 26 of those notes said matte, computer-made, or without folds.
-- Two causes. The text said "matte, no pleats, simple flat cloth", because the operator did not want pleats. And the
-  scripts then shifted the color to one brown, softened light and dark patches, and laid the film's light on top.
-- What the operator kept: a start picture of dark cloth in the whole mask (`fabric`, `start` 0.85 to 0.88), and the words
-  "heavy opaque woven cloth that hangs in deep natural folds, real light and shadow on the cloth, loose fit". No color
-  work afterwards.
-- Either one alone was not enough. Starting from noise, the model chose its own outline and the garment became narrower
-  or changed from frame to frame. A start below 0.8 gave the right outline with flat cloth.
-- Three wide shots came out well without the start picture. Close shots needed it.
+- The first cause was color work after the render: one brown for all, softened light, the film's light on top.
+- The second cause was the reference. It was a flat drawing. With a photo-like cutout of the dress from the best render,
+  the same model in the same 6 steps gave real cloth, and the operator kept every one of the 12 shots in the next round.
+  A slow mode with 30 steps was not needed.
+- Words that worked: "sewn from heavy matte wool crepe, real woven cloth with a fine weave, soft shadows in the folds, a
+  real costume worn by a real person, photographed on film". Name the folds too: "many soft narrow folds start at the
+  collar and fan out downward".
+- A start picture of plain cloth (`fabric`) held the outline in some shots, but often gave flat cloth. Use it only where
+  the shape must stay, such as a back view, with `start` 0.85 to 0.9. Around 0.6 the cloth was blurry or plain noise.
+- Folds pasted from an approved shot were rejected in nine shots at once: "CGI overlaid on top". Fewer folds that move
+  with the body look better than many that do not.
+- Five belt lines drawn to fit any width looked forced. One belt design, rendered alone and enlarged, was accepted
+  everywhere. It then needed 15% less brightness, which is only color work.
 - When something looks wrong, look at the raw frames in `gen/<edit>/out` first, and correct as little as possible.
-- The belt was approved in a picture, but nobody described it in the text. It came out different in every shot. "Five
-  thick gold bands" fixed most shots. In shots where no belt is visible, the same words made the result worse.
-- One approved shot became the example for each part: folds, belt, collar, darkness. This worked better than words alone.
+- A patch at a collar gap covered the frames that were named, and the flicker stayed in others. The cause was a mask that
+  ended below the collar.
+- Words become pictures. "Fur hide with hanging paws" for a throne gave a sleeping dog. Describe materials, not animals.
 
 **Reviews**
 - Reviewers that did not make the pictures found real faults that the maker had missed nearly every time.
@@ -76,6 +81,8 @@ From the first film edited this way (4K HEVC, 69 ranges, 37 sound tracks), from 
 - One script overwrote good renders while it updated another part of the same shot. Results are now kept as versions.
 - After every shot was approved one by one, seven reviewers with one topic each looked at all shots together. They found
   21 faults worth fixing in approved shots, among them a flat shape without folds, an extra arm and a pink dress.
+- After the check of all shots together, the operator watched every shot once more in film order and sent 10 of 57 back,
+  for shoes, one collar and folds that differed from the neighbours. Plan this last pass before the long encode.
 - More tries did not help when the same complaint came back. Change the method, on a shot that already works.
 - Look at three finished test clips with the operator before a night run. This is the cheapest step of all.
 

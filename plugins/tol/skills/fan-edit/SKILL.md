@@ -76,6 +76,8 @@ Read `references/edit-toml.md` (all settings) and `references/lessons.md` (what 
   redo shots.
 - `track.py` was tested on a made-up moving figure: 99% of the coat was covered and the head stayed free, but it found
   only about 75% of a thin bar in front (`front`). Check thin chains and braids on the mask sheet.
+- The model draws at most about 1280x720 pixels. New content in a 4K film is therefore softer than the picture around it.
+  Pixels outside the mask stay as they are. Offer the operator a short test on the TV before the full encode.
 - Use it only on films you own. Sharing an edited film may break copyright law. Check each model's licence.
 
 ## Lessons

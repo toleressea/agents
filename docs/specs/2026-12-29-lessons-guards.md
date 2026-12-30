@@ -68,11 +68,12 @@ email addresses, and home folders (Windows, Git Bash, macOS, Linux, and the real
 - **New evidence.** A new file `seen-at` holds the newest `createdAt` of the operator's issues and comments
   at the last review. `gh issue list --json` returns both times. The run starts when a newer one
   exists. The old `seen` file is ignored, which costs at most one extra run when issues are open.
-- **Failure line.** After the access check the run writes `~/.agents/lessons/failed` with "started, did not finish".
-  An exception replaces it with one line, and success deletes it. An earlier failure is written only when
+- **Failure line.** Before the clone the run writes `~/.agents/lessons/failed` with "started, did not finish".
+  An exception replaces it with one line, and a finished review deletes it. An earlier failure is written only when
   `seen-at` exists, so people without `gh` see nothing. At the next start the hook prints the line as
   `systemMessage` and `additionalContext`, then deletes it. It leaves a "did not finish" file under one hour alone.
 - **One run at a time.** `~/.agents/lessons/lock` blocks a second run. A lock older than one hour is ignored.
+  It holds the id of its run, and a run removes only its own lock.
 - **The commit.** Git hooks are off, and the paths of the finished commit are checked again before the push.
 - **Closing.** Only the script's own `Closes` lines close an issue. A close that fails does not stop the others.
 

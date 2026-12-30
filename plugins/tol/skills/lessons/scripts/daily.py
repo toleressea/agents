@@ -219,8 +219,6 @@ def run():
     access = json.loads(access)
     if access["viewerPermission"] not in ("ADMIN", "MAINTAIN", "WRITE"):
         return f"no push access to {repo}"
-    # stays when the process dies, so a run that was cut off is shown too
-    FAILED.write_text(f"{datetime.now():%Y-%m-%d %H:%M} {UNFINISHED}", encoding="utf-8")
 
     prs = sh(
         "gh",
@@ -255,6 +253,8 @@ def run():
     if latest <= (SEEN.read_text().strip() if SEEN.is_file() else ""):
         return "no new lessons"
 
+    # stays when the process dies, so a run that was cut off is shown too
+    FAILED.write_text(f"{datetime.now():%Y-%m-%d %H:%M} {UNFINISHED}", encoding="utf-8")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         clone = Path(tmp) / "repo"
         # gh as the only credential helper: SSH keys and helper dialogs need a person
@@ -307,40 +307,45 @@ def run():
                      "--title", title, "--body-file", "-", cwd=clone, input=body)  # fmt: skip
     # saved before the closes: a failed close must not cause a second PR
     SEEN.write_text(latest)
-    failed = []
+    failed = {}
     for number, of in dups.items():
         try:
             sh("gh", "issue", "close", str(number), "--repo", repo,
                "--duplicate-of", str(of))  # fmt: skip
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
-            failed.append(f"#{number}: {e}")
+            failed[f"#{number}"] = str(e)
     if failed:
-        raise RuntimeError(f"{url}, but these stay open: {'; '.join(failed)}")
+        # the numbers first: the failure line is cut
+        raise RuntimeError(
+            f"{url}, not closed: {', '.join(failed)}. {'; '.join(failed.values())}"
+        )
+    FAILED.unlink(missing_ok=True)
     return f"{url}, fixed {fixed}, duplicates {dups}\n{result['body']}\n\n{decisions}"
 
 
 def lock():
-    """False when another run is at work."""
+    """The id of this run. Empty when another run is at work."""
     try:
         if time.time() - LOCK.stat().st_mtime > 3600:  # left by a run that died
             LOCK.unlink()
     except FileNotFoundError:
         pass
     try:
-        LOCK.open("x").close()
+        with LOCK.open("x") as f:
+            mine = os.urandom(8).hex()
+            f.write(mine)
     except FileExistsError:
-        return False
-    return True
+        return ""
+    return mine
 
 
 def run_and_record():
     """Run, and leave a failure for the next session start."""
-    if not lock():
+    mine = lock()
+    if not mine:
         return "another run is at work, so this one did nothing"
     try:
-        done = run()
-        FAILED.unlink(missing_ok=True)
-        return done
+        return run()
     except Exception as e:
         # no file yet: this machine never had access, so its user needs no message
         if FAILED.is_file() or SEEN.is_file():
@@ -350,7 +355,9 @@ def run_and_record():
             )
         raise
     finally:
-        LOCK.unlink(missing_ok=True)
+        # after an hour another run may have taken the lock over
+        if LOCK.is_file() and LOCK.read_text() == mine:
+            LOCK.unlink()
 
 
 def show_failure():

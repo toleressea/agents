@@ -316,8 +316,48 @@ class RunTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "pr/1"):
             daily.run_and_record()
         self.assertEqual(len(self.called("issue", "close")), 2)
-        self.assertIn("#2: gh said no", self.failed.read_text())
+        self.assertIn("not closed: #2. gh said no", self.failed.read_text())
         self.assertTrue(self.seen.exists())
+
+    def test_the_failure_line_names_every_open_duplicate(self):
+        self.issues = [issue(n, "2026-01-01T00:00:00Z") for n in (1, 2, 3)]
+        self.result = decide([1], [{"number": 2, "of": 1}, {"number": 3, "of": 1}])
+
+        def close(number):
+            if number == "2":
+                raise subprocess.TimeoutExpired("gh " + "x" * 500, 300)
+            raise RuntimeError("no")
+
+        self.close = close
+        with self.assertRaises(RuntimeError):
+            daily.run_and_record()
+        line = self.failed.read_text()
+        self.assertIn("#2", line)
+        self.assertIn("#3", line)
+
+    def test_a_run_that_ends_early_keeps_the_failure_line(self):
+        self.failed.write_text("#2 stays open")
+        self.seen.write_text("2026-01-01T00:00:00Z")
+        self.assertEqual(daily.run_and_record(), "no new lessons")
+        self.assertEqual(self.failed.read_text(), "#2 stays open")
+        self.prs = [
+            {"url": "u", "headRefName": "lessons/x", "isCrossRepository": False}
+        ]
+        self.assertIn("waiting for review", daily.run_and_record())
+        self.assertEqual(self.failed.read_text(), "#2 stays open")
+        self.prs = []
+        self.seen.unlink()
+        self.assertIn("pr/1", daily.run_and_record())
+        self.assertFalse(self.failed.exists())
+
+    def test_a_run_removes_only_its_own_lock(self):
+        lock = self.state / "lock"
+        self.edit = lambda clone: (
+            lock.write_text("of a later run"),
+            (clone / "docs/a.md").write_text("new"),
+        )
+        daily.run_and_record()
+        self.assertEqual(lock.read_text(), "of a later run")
 
     def test_one_run_at_a_time(self):
         lock = self.state / "lock"

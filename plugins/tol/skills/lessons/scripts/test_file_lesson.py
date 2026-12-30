@@ -308,6 +308,11 @@ class Redaction(unittest.TestCase):
                 f'"api_key": "{x} {x}"',
                 f"AWS_SECRET_ACCESS_KEY={x}",
                 f"--token {x}",
+                f"GITHUB_TOKEN_PROD={x}",
+                f"TOKEN1={x}",
+                f"token_value: {x}",
+                f"tokenValue={x}",
+                f"token: {'Zz' * 6} {x}".removesuffix(f" {x}"),
                 f"clientSecret = '{x}'",
                 rf"{{\"password\": \"{x} {x}\"}}",
                 f"password=ab,{x}",
@@ -317,6 +322,9 @@ class Redaction(unittest.TestCase):
                 f"Cookie: a={x}; b={x}",
                 f"curl -s -u bob:{x} https://example.com",
                 f'curl --user "bob:{x}" https://example.com',
+                f"curl --user=bob:{x} https://example.com",
+                f"curl -su bob:{x} https://example.com",
+                f"curl https://example.com \\\n  -u bob:{x}",
             ],
             "email address": [f"bob.{x}@mail.example.com"],
             "home folder": [
@@ -334,6 +342,7 @@ class Redaction(unittest.TestCase):
             for text in texts:
                 clean, found = redact(f"see {text} here", "/srv/people/bob")
                 self.assertNotIn(x, clean, text)
+                self.assertNotIn("Zz" * 6, clean, text)
                 self.assertNotIn("bob", clean.lower(), text)
                 self.assertEqual(dict(found), {what: 1}, text)
 
@@ -357,7 +366,7 @@ class Redaction(unittest.TestCase):
             "--token-limit 5000, tokenizer: x, the token: it had expired, "
             "http://localhost:3000/@vite/client, GET /users/list/items, "
             "the server = start(); x = 1; y = 2, docker run -u 1000:1000, "
-            "Cookie: the browser keeps it"
+            "Cookie: the browser keeps it, curl --user-agent=a:b x"
         )
         self.assertEqual(redact(text, "/srv/people/bob"), (text, {}))
 

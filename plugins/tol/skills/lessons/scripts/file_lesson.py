@@ -29,8 +29,9 @@ SECRET_KEY = (
 QUOTED = r'\\+"[^"\n]*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
 VALUE = rf"(?:{QUOTED}|(?:[^\s\"'`,;]|,(?=\S))+)"
 # "token" is also a word for a count or a parser, so its value must look random
-TOKEN_KEY = r"(?>[\w-]*token)(?![\w-])"
-TOKEN_VALUE = rf"(?:{QUOTED}|(?=\S{{8}})(?=\S{{0,80}}\d)(?=\S{{0,80}}[a-z]){VALUE})"
+TOKEN_KEY = r"(?>[\w-]*token[\w-]*)"
+RANDOM = r"(?=[a-z0-9]{12}|(?=\S{8})(?=\S{0,80}\d)\S{0,80}[a-z])"
+TOKEN_VALUE = rf"(?:{QUOTED}|{RANDOM}{VALUE})"
 OPEN = r"(?:\\*[\"'`])?"  # a quote, also escaped inside a JSON string
 CONNECTION_KEY = (
     r"(?:server|data source|host|endpoint|defaultendpointsprotocol|accountname"
@@ -83,7 +84,7 @@ def rules(home):
         ),
         secret(rf"\bcookie{OPEN}[^\S\n]*:[^\S\n]*{OPEN}(?=[\w.-]+=)", r"[^\n\"'`\\]+"),
         secret(
-            r"\bcurl\b[^\n]{0,300}?\s(?:-u[^\S\n]*|--user[^\S\n=]+)",
+            r"\bcurl\b(?:\\\n|[^\n]){0,300}?\s-(?:-user[\s=]|[a-z]{0,8}u)[\s=]*",
             r"(?:\"[^\":\n]*:[^\"\n]*\"|'[^':\n]*:[^'\n]*'|[^\s:\"']+:[^\s\"']+)",
         ),
         gone(

@@ -22,6 +22,8 @@ If the block above is missing (another agent, or the command did not run), read
 
 1. **Scope.** Build the diff the `scope` slot describes. If it is empty, say so and stop.
    Note its commits (base and head sha) and its list of files.
+   When the caller asks to review a fix for earlier findings, the scope is only the fix's commits, and
+   only the correctness lens runs, unless the caller says otherwise or that lens is off.
 2. **State before.** In the checkout under review, keep the output of `git rev-parse HEAD` and
    `git status --porcelain --branch`. With uncommitted changes in scope, also keep
    `git diff HEAD | git hash-object --stdin`, because status does not show a second edit.
@@ -40,7 +42,8 @@ If the block above is missing (another agent, or the command did not run), read
      again, the round is an error.
 4. **Verify.** For each round in `verify.rounds`, give every finding to a fresh
    agent bound to the `verify` slot. It reads the code and returns
-   `confirmed` or `rejected` with its reason. Drop rejected findings. Merge duplicates
+   `confirmed` or `rejected` with its reason. On a review of a fix, give it only findings that were
+   not in an earlier round. Drop rejected findings. Merge duplicates
    across lenses and keep the lens names.
 5. **State after.** Run the commands of step 2 again. A difference makes the round an error.
    Exception: another agent or the user works in the same checkout, the reviewed commits are still in the

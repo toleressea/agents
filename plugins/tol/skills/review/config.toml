@@ -7,6 +7,10 @@ extensible = ["lenses"]
 # true: one subagent per lens, run at once. false: lenses run in order, inline.
 parallel = true
 
+# with parallel = true, a diff with fewer changed lines than this still runs inline.
+# 0: always use subagents.
+inline_below = 50
+
 # off: report only. ask: offer fixes, apply after approval. apply: fix confirmed findings.
 fix = "ask"
 
@@ -21,7 +25,7 @@ instructions = "the uncommitted changes plus commits not on the default branch"
 # output: findings, each with file:line, severity (high|medium|low), claim, evidence.
 # a lens binds `skill`, `instructions`, or both (instructions then steer the skill).
 [lenses.correctness]
-instructions = "bugs: wrong results, crashes, off-by-one, races, unhandled edge cases"
+instructions = "bugs: wrong results, crashes, off-by-one, races, unhandled edge cases. For code that keeps state across calls, build your own table of states and transitions and check each one"
 
 [lenses.tests]
 instructions = "changed behavior that no test would catch if it broke"

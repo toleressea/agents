@@ -51,6 +51,10 @@ Set up `workspace`, then take the item through the rest of `order`.
 
 - Give each agent only what it cannot find: the branch, the item, its acceptance checks, the
   settled decisions, the design path, and the slot's binding.
+- **An approved prototype** is the source of truth. Give agents the prototype itself, not a
+  summary. The design adds only what the prototype cannot show.
+- **A spec that replaces `design`:** before `implement`, have one agent check each statement
+  the spec makes about existing code.
 - **Gate:** after a phase listed in `gates`, show its output, set `blocked_on` and wait.
   Keep other items moving.
 - **Findings:** check each one against the code before you act on it, since reviewers are

@@ -36,7 +36,7 @@ when = "possible data loss, a new third-party dependency, a deleted test, or wor
 # input: the user's request. done-when: the user said go on the agreed scope.
 # output: per item: title, acceptance checks, decisions.
 [phases.requirements]
-instructions = "read the code each item touches first. Split the request into items of one behavior each. Ask only what the code and the request cannot answer. Offer a mockup for visual items"
+instructions = "read the code each item touches first. Split the request into items of one behavior each. Ask only what the code and the request cannot answer. Offer a mockup for visual items. A layout mockup shows the smallest and the largest real case side by side"
 
 # input: the agreed item. done-when: another agent could build it without asking.
 # output: a short design in design_dir, or `none` with the reason for a small item.

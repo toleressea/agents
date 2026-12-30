@@ -18,15 +18,25 @@ HEAVY = {"plugins/tol/skills/fan-edit/scripts/test_fanedit.py"}
 PYTEST_STYLE = re.compile(
     r"^\s*(async def test_|def test_)|unittest\.TestCase", re.MULTILINE
 )
+# what did not run, repeated in the last line so a pass cannot hide it
+SKIPPED = []
+
+
+def skip(name, why):
+    print(f"skip {name}: {why}")
+    SKIPPED.append(name)
 
 
 def run(name, argv, cwd, proof="", env=None):
     """Print one result line, and the output when it failed. True when it passed."""
     tool = shutil.which(argv[0])
     if not tool:
-        missing = bool(os.environ.get("CI"))
-        print(f"{'FAIL' if missing else 'skip'} {name}: {argv[0]} is not on PATH")
-        return not missing
+        why = f"{argv[0]} is not on PATH"
+        if os.environ.get("CI"):
+            print(f"FAIL {name}: {why}")
+            return False
+        skip(name, why)
+        return True
     done = subprocess.run(
         [tool, *argv[1:]],
         cwd=cwd,
@@ -48,13 +58,13 @@ def run(name, argv, cwd, proof="", env=None):
 
 def tests(root, heavy=False):
     """Run each test file in its own folder and return the ones that failed."""
-    failed = []
+    failed, ran = [], 0
     for path in sorted(
         p for d in ("plugins", "scripts") for p in (root / d).rglob("test_*.py")
     ):
         name = path.relative_to(root).as_posix()
         if name in HEAVY and not heavy:
-            print(f"skip {name}: heavy, runs with --all")
+            skip(name, "heavy, runs with --all")
             continue
         if PYTEST_STYLE.search(path.read_text(encoding="utf-8")):
             argv = ["uvx", "--python", "3.12", PYTEST, "-q", "-p", "no:cacheprovider"]
@@ -63,9 +73,11 @@ def tests(root, heavy=False):
             # a script has no runner to count its tests, so it must print `ok` itself
             argv = ["uv", "run", "--no-project", "--python", "3.12"]
             proof = r"^ok\b.*"
+        before = len(SKIPPED)
         if not run(name, [*argv, path.name], path.parent, proof):
             failed.append(name)
-    return failed
+        ran += len(SKIPPED) == before
+    return failed if ran else [*failed, "no test ran"]
 
 
 def lint(root):
@@ -83,12 +95,14 @@ def validate(root):
     return [] if run("claude plugin validate", argv, root, env=env) else ["claude"]
 
 
-def main(argv):
+def main(argv, root=ROOT):
+    SKIPPED.clear()
     if argv not in ([], ["--all"]):
         print(__doc__)
         return 2
-    failed = lint(ROOT) + validate(ROOT) + tests(ROOT, heavy=bool(argv))
-    print(f"\nFAILED: {', '.join(failed)}" if failed else "\nall checks passed")
+    failed = lint(root) + validate(root) + tests(root, heavy=bool(argv))
+    result = f"FAILED: {', '.join(failed)}" if failed else "all checks passed"
+    print(f"\n{result}" + (f" (skipped: {', '.join(SKIPPED)})" if SKIPPED else ""))
     return 1 if failed else 0
 
 

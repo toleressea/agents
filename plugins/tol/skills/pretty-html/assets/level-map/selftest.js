@@ -29,7 +29,8 @@ addEventListener('load', () => {
     // the rotate handle sits above the box, so dragging it to the box's right turns it 90 degrees clockwise
     const [cx, cy] = toScreen(n.v.x, n.v.y), [rx, ry] = toScreen(rot.x, rot.y);
     dragFrom(rot.x, rot.y, cx + (ry - cy) * -1 - rx, cy - ry);
-    ok(n.v.rotation === -90, 'rotate handle turns the box to ' + n.v.rotation);
+    // mouse events can round to whole pixels, so the angle can be one degree off
+    ok(Math.abs(n.v.rotation + 90) <= 1, 'rotate handle turns the box to ' + n.v.rotation);
 
     const capped = kind.fields.find(f => f.max != null && f.type !== 'bool');
     setField(capped.name, capped.max + 5);
@@ -57,7 +58,7 @@ addEventListener('load', () => {
     ok(lv.update[0].changes.x.from === a0.x && lv.update[0].changes.x.to === a.v.x, 'update carries from and to');
     ok(lv.delete.length === 1 && lv.delete[0].id === b.id, 'delete lists item 2');
     ok(lv.add.length === 1 && lv.add[0].shape === 'box' && JSON.stringify(Object.keys(lv.add[0].values)) === JSON.stringify(['x', 'y', 'w', 'h', 'rotation', ...kind.fields.map(f => f.name)]), 'add lists one box, values in order');
-    ok(lv.add[0].values.rotation === -90 && lv.add[0].values[capped.name] === n.v[capped.name], 'add carries the edited values');
+    ok(lv.add[0].values.rotation === n.v.rotation && lv.add[0].values[capped.name] === n.v[capped.name], 'add carries the edited values');
     ok(lv.notes === 'test note' && lv.scene === L.scene, 'notes and scene exported');
     ok(JSON.parse(localStorage.getItem(KEY))[L.name].items.length === its.length, 'state saved to localStorage');
     window.confirm = () => true; resetLevel();

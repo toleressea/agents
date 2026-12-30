@@ -15,26 +15,30 @@ A command name that fails as unknown was probably renamed: `unity command --quer
 
 ## Before anything
 
-- **The Editor is open on this project.** `unity status --until-ready` waits for it, through a domain reload too, but it reports `ready` while a compile still runs: after a recompile, poll `script recompile_status`.
+- **The Editor is open on this project.** `unity status --until-ready` waits for it, through a domain reload too, but it reports `ready` while a compile still runs: after a recompile, poll `script recompile_status`. Both `completed` and `up_to_date` end the wait. Compare the status value, because a search for `failed` also matches `"failed": false`.
 - With two Editors open (main checkout and a worktree), pass `--project-path <checkout>` on every call.
-- **Always pass `--result-only`.** The default envelope can read as success for a call that failed, for example a test run whose filter matched nothing.
+- **Always pass `--result-only` to `unity command`** (`unity status` rejects it). The default envelope can read as success for a call that failed, for example a test run whose filter matched nothing.
 - `unity command editor set_auto_tick --enabled true` keeps the Editor compiling and ticking while it is not the focused window.
 
 ## Project commands and running players
 
 - A project can add its own commands as `[CliCommand]` statics. `unity command --tag <tag>` lists the ones with that tag. They exist in the Editor and in development builds only.
+- Put a project command's own flags after `--`, because a name such as `--port` clashes with the CLI's global flag: `unity command <project command> -- --port 7777`. Do not use `--` with built-in commands: a `test run` with it started nothing.
 - A development build runs its own server: `unity command --runtime-path <build folder> <command>`. Players have a smaller built-in set than the Editor: no `job wait`, no `capture`, and `script eval` sees game types only through reflection. Poll a project command for state, and give the project its own screenshot command if it needs one.
 
 ## Tests
 
-- Run `unity command editor save_all --result-only` before `test run`. An unsaved scene opens a modal dialog that blocks every CLI call. Skip the save when the open scene is untitled, because saving that one opens a dialog too.
-- `test run` takes `--mode editor`, `playmode` or `all`. `--filter-type` takes `testName`, `assembly` or `category`, and there is no regex option.
+- Run `unity command editor save_all --result-only` before `test run`. An unsaved scene opens a modal dialog that blocks every CLI call. Skip the save when the open scene is untitled, because saving that one opens a dialog too. The save lowers the risk but does not remove it: when `test run` hangs, suspect this dialog first. After a run, check `scene list_open`, because the run can leave an untitled scene open.
+- `test run` takes `--mode editor`, `playmode` or `all`. `--filter-type` takes `testName`, `assembly` or `category`.
+- `--filter` is one case-insensitive partial name, not a regex or a list: `"A|B"` matches nothing. For several classes, use a shared part of their names, one run per class, or `--filter-type category`.
+- With `--result-only`, a failing run can return only test names. To get the message, run the one failing test again without the flag.
 - PowerShell can truncate long inline output. Read the failures from the saved tool output.
 
 ## Dialogs and timeouts
 
 - A modal dialog blocks the Editor's main thread, and every call that needs it ends in `EDITOR_TIMEOUT` (exit 14). `console status` still answers.
 - On an `EDITOR_TIMEOUT`, find out why before you retry: a dialog, a compile or test run in progress, or a queue blocked by another session. Use the project's helper script when the extension names one. On a dialog, tell the operator.
+- A timeout does not stop a `script eval`: the code keeps running in the Editor, and a retry runs it twice. For work that takes more than a few seconds (opening scenes, importing assets), submit with `--detach` and read the result with `unity job wait`.
 
 ## Builds
 
@@ -50,6 +54,7 @@ A command name that fails as unknown was probably renamed: `unity command --quer
 
 - Never leave the Editor in Play mode. Finish with `unity command editor.playmode stop`.
 - A new script's type does not exist until `script recompile` completes (poll `script recompile_status`).
+- `up_to_date` after a real script change can mean the Editor still runs the old code. Compare the write time of the assembly in `Library/ScriptAssemblies` with the source file. When the assembly is older, run `AssetDatabase.ImportAsset(<path>, ImportAssetOptions.ForceUpdate)` for each changed file, then `CompilationPipeline.RequestScriptCompilation()` if it is still older.
 - Destructive commands refuse without `--confirm true`. Prefer `--dry-run true` first where a command has it.
 
 ## Extend it for your project

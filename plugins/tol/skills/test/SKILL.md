@@ -26,6 +26,8 @@ If the block above is missing (another agent, or the command did not run), read
 2. **Stages.** Run each stage in `order` that is still in the effective config.
    - Run it inline, unless it is bound to a skill: then invoke that skill with the
      target and the stage's instructions.
+   - Before `smoke` and `e2e`, show that the build under test is newer than the last
+     changed source file, or build again.
    - Record `pass`, `fail`, or `none-found`, the command or method, and evidence.
    - Never mark a stage `pass` without output that shows it ran.
    - `fail_fast = true`: stop at the first `fail`.

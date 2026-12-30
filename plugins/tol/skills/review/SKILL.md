@@ -22,9 +22,10 @@ If the block above is missing (another agent, or the command did not run), read
 
 1. **Scope.** Build the diff the `scope` slot describes. If it is empty, say so and stop.
 2. **Lenses.** Run every lens in the effective config.
-   - `parallel = true`: one subagent per lens, all in one message. Give each the
+   - `parallel = true` and at least `inline_below` changed lines: one subagent per lens, all in one message. Give each the
      diff (or how to get it), the lens binding, and the output format below.
-   - `parallel = false`: run the lenses in order yourself.
+   - `parallel = false`, or fewer changed lines than `inline_below`: run the lenses in
+     order yourself.
    - Each lens returns findings: `file:line | severity | claim | evidence`.
      A lens with no findings says `none`.
 3. **Verify.** For each round in `verify.rounds`, give every finding to a fresh

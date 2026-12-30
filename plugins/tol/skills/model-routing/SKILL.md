@@ -39,7 +39,7 @@ Every rule cites a source. Mark a rule backed only by weak evidence `(weak evide
 
 ## 4. Settings
 
-Change `~/.claude/settings.json` only on strong evidence, and only these keys: `model`, `modelSettings.<model id>.effortLevel`. Never touch any other key (hooks, permissions, plugins, env). Prefer per-dispatch model choice over `CLAUDE_CODE_SUBAGENT_MODEL`, which forces one model on every subagent. The weekly headless run cannot write settings. When a write is refused, list the change under **Pending settings changes** in the guide.
+Change `~/.claude/settings.json` only on strong evidence, and only these keys: `model`, `modelSettings.<model id>.effortLevel`. Never touch any other key (hooks, permissions, plugins, env). Prefer per-dispatch model choice over `CLAUDE_CODE_SUBAGENT_MODEL`, which forces one model on every subagent. The weekly headless run cannot write settings. When a write is refused, list the change under **Pending settings changes** in the guide. When the read is refused too, report this step as not checked and name the keys for the operator to look at.
 
 ## 5. Log
 

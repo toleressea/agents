@@ -292,7 +292,7 @@ def run():
             closes = "\n".join(f"Closes #{n}" for n in fixed)
             body = (
                 f"{unlink_issues(result['body'])}\n\n## Decisions\n\n{decisions}\n\n"
-                f"Tests were not run.\n\n{closes}\n\n{CLANKERS}\n"
+                f"The daily session ran no tests.\n\n{closes}\n\n{CLANKERS}\n"
             )
             # hooks could change the commit after the check
             no_hooks = Path(tmp) / "no-hooks"

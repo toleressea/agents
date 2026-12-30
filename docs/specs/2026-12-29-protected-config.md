@@ -45,7 +45,9 @@ def lowered(old, new, path):
         ):
             return [path]
         return [
-            p for k, v in old.items() if k not in BINDING
+            p
+            for k, v in old.items()
+            if k not in BINDING
             for p in lowered(v, new.get(k), f"{path}.{k}")
         ]
     return [] if new == old else [path]

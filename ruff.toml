@@ -1,0 +1,2 @@
+# another session edits fan-edit and render-farm on main now. drop this when that work has landed
+extend-exclude = ["plugins/tol/skills/fan-edit", "plugins/tol/skills/render-farm"]

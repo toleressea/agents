@@ -81,6 +81,7 @@ can push to the lessons repo.
 - [Lessons](docs/lessons.md): how the skills improve from use, and how to turn the daily review off.
 - [Arguments and requirements](docs/usage.md): for every skill and command.
 - [Global instructions](docs/global-instructions.md): my own agent file, shared between devices.
-- [Develop](docs/develop.md): load a working copy without installing it.
+- [Develop](docs/develop.md): load a working copy without installing it, and run the checks.
+- [License](LICENSE): MIT.
 
 🤖 Generated with stochastic optimism by clankers 🤖

@@ -6,8 +6,12 @@ The skills improve from use. When a run shows that a skill is wrong or wasteful,
 calls `/tol:lessons`, which drafts an issue labelled `lesson` for this repo. The repo is public, so
 a script replaces secrets, email addresses and home folders, and shows you the exact text.
 
-To approve the text, type `file <code>` with the code from the draft. The script looks for your
-message in the session's transcript and refuses to file without it. It cannot find names of people
+To approve the text, send a message with a line that is only `file <code>`, with the code from the
+draft. You may write yes, ok, please or sure before it. Any other word or a question mark on that
+line refuses it, and your last message with the code decides. The script looks for the message in the
+session's transcript, so an answer in a question dialog does not count.
+
+The replacement is a safety net, not a scanner. It knows common secret formats and no names of people
 or projects, and it cannot prove that you read the text, so read it before you approve. A refused
 draft stays in `~/.agents/lessons/drafts/`.
 
@@ -23,12 +27,15 @@ decision for each lesson: fixed, duplicate, covered, declined or needs person. I
   may not change its own scripts and config. The script refuses any other result before the commit.
 - **Access:** it needs `git`, and `gh` signed in with push access to the repo. Without that access
   it does nothing.
-- **Failures:** the next new session shows one line. The review is tried again the next day.
-- **Logs:** they are in `~/.agents/lessons/`.
+- **Failures:** the next new session shows one line. A review that failed before its PR was open is
+  tried again the next day. A duplicate that could not be closed is not: close it by hand.
+- **Logs:** the daily run writes `~/.agents/lessons/<date>.log`. `/tol:lessons review` prints its
+  result instead.
 
 ## Change the defaults
 
-Set any of these in `~/.agents/config/tol/lessons.toml`:
+Set any of these in `~/.agents/config/tol/lessons.toml`. The scripts read `repo`, `label` and `confirm`
+only from this file, so `confirm=off` on one call has no effect.
 
 ```toml
 daily = false              # never start the daily review

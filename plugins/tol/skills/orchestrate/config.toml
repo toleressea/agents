@@ -1,8 +1,11 @@
 # tol:orchestrate shipped defaults. Override in ~/.agents/config/tol/orchestrate.toml (user)
 # or <repo>/.agents/config/tol/orchestrate.toml (repo). See conventions/composable.md.
 
-# tables under these keys accept new entries (a repo can add a `docs` or `deploy` phase)
-extensible = ["phases"]
+# tables under these keys accept new entries (a repo can add a `docs` or `deploy` phase, or a stop under `stops`)
+extensible = ["phases", "stops"]
+
+# a repo can add to these and replace a binding, not remove or change them
+protected = ["gates", "order", "stops", "phases", "levels", "deep_paths"]
 
 # phases run in this order for each item. A repo that adds a phase lists it here.
 order = ["requirements", "design", "implement", "review", "test"]
@@ -16,9 +19,12 @@ workspace = "one branch named orch/<run>, items one after another. Use a git wor
 # where an approved design is saved, relative to the repo root
 design_dir = "docs/specs"
 
-# phases that wait for the user before the next one starts. After them, the run asks nothing
-# unless something under `stops` comes up. A repo can add "design".
+# phases that wait for the user before the next one starts. After them, the run asks
+# only when something under `stops` comes up, and twice for a deep item. A repo can add "design".
 gates = ["requirements"]
+
+# glob patterns, relative to the repo root. An item that changes a match is deep.
+deep_paths = []
 
 # top-level keys above, tables below: in TOML a key after a [table] header belongs to it
 
@@ -30,6 +36,12 @@ instructions = "talk in this session, one open question at a time, with mockups 
 # these stop one item and leave the others running.
 [stops]
 when = "possible data loss, a new third-party dependency, a deleted test, or work outside the agreed scope"
+
+# requirements proposes a level per item. Only the user lowers one. The text goes to that phase.
+[levels]
+light = { when = "text, layout, or a small fix or change in one place: few callers, easy to revert, no change of an interface, data or permissions", review = "only the correctness lens", test = "the changed path" }
+standard = { when = "a normal change that can be reverted", review = "the configured lenses", test = "the changed path and the behavior next to it" }
+deep = { when = "data model, migration, auth, shared code, or hard to undo", review = "the configured lenses, plus the callers of the changed code, and how to undo the change", test = "the changed path, every caller, and the undo" }
 
 # every phase binds `skill`, `instructions`, or both (instructions then steer the skill).
 
@@ -55,7 +67,8 @@ skill = "tol:review"
 instructions = "scope is exactly the item's commits. fix=off, the orchestrator owns the fixes"
 
 # input: the item's commits and acceptance checks. done-when: each check has evidence.
-# output: each acceptance check as verified or failed, with evidence from the running product.
+# output: each acceptance check as verified, failed or not_verified (with the reason and tier),
+# with evidence from the running product.
 [phases.test]
 skill = "tol:test"
 instructions = "prove each acceptance check in the running product, not only with unit tests. fix=off, the orchestrator owns the fixes"

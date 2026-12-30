@@ -2,11 +2,14 @@
 # or <repo>/.agents/config/tol/lessons.toml (repo). See conventions/composable.md.
 # The daily run reads the shipped and user layers only.
 
+# issues are public, so a repo cannot change where they go or whether you are asked
+protected = ["repo", "label", "confirm"]
+
 # the GitHub repo that holds the skills and their lesson issues
 repo = "toleressea/agents"
 label = "lesson"
 
-# ask: show the issue and wait for approval. off: file it at once (the repo is public).
+# ask: file only after you typed `file <code>`. off: file it at once (the repo is public).
 confirm = "ask"
 
 # false: the session hook never starts the daily run
@@ -24,7 +27,7 @@ instructions = "keep a lesson only if it would change a skill's text, config or 
 [triage]
 instructions = "two lessons are duplicates only when one fix resolves both. Keep the issue with the most detail"
 
-# input: the grouped lessons and a clone of the repo. done-when: each lesson is fixed or skipped with a reason.
+# input: the grouped lessons and a clone of the repo. done-when: each lesson has one decision with a reason.
 # output: edited files and the PR text. The daily run takes instructions only.
 [fix]
-instructions = "check each lesson against the current skill first. Make the smallest edit that would have prevented it, and prefer correcting or deleting text over adding it. Skip a lesson that is wrong, already fixed, or too vague"
+instructions = "check each lesson against the current skill first. Make the smallest edit that would have prevented it, and prefer correcting or deleting text over adding it. When a rule did not work, rewrite it instead of adding a second one. Decline a lesson that is wrong or too vague, or that weakens a check to save tokens"

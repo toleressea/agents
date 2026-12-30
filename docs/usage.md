@@ -14,13 +14,19 @@ In the tables, `<this>` is required and `[this]` is optional. Every composite sk
 
 | After `/tol:` | Also needs |
 |:---|:---|
-| `orchestrate <what you want>` | Nothing |
+| `orchestrate <what you want>` | Outside auto mode, [two allow rules](orchestrate.md#permissions) |
 | `review [free text]` | Nothing |
-| `test [what to test]` | Nothing |
+| `test [what to test]` | `git`, to prove that a bug's test fails without the fix |
+| `explore [area] [verdicts]` | A product that runs on this machine, with data separate from yours |
 | `commit [all]` | Nothing |
 | `temp-log-add [marker]` | Nothing |
 | `temp-log-remove [marker]` | Nothing |
 | `unity-cli` | The Unity CLI, Unity's own `unity-pipeline` skill, and the Editor open with your project |
+
+`explore` keeps its findings in `~/.agents/explore/`. After a round, `/tol:explore E1 by design`
+saves that verdict without a new round, and the report does not come back. The folder is outside
+your repo, so outside auto mode allow
+`Read(~/.agents/explore/**)` and `Edit(~/.agents/explore/**)`.
 
 `commit` takes the changes of this session. `commit all` takes every uncommitted change.
 

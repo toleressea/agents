@@ -1,5 +1,48 @@
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*stash*)",
+            "command": "python3 -S -c \"import sys; sys.path[0] = sys.argv[1]; import guard; sys.exit(guard.main())\" \"${CLAUDE_PLUGIN_ROOT}/hooks\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Bash(*.env*)",
+            "command": "python3 -S -c \"import sys; sys.path[0] = sys.argv[1]; import guard; sys.exit(guard.main())\" \"${CLAUDE_PLUGIN_ROOT}/hooks\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Bash(cat)",
+            "command": "python3 -S -c \"import sys; sys.path[0] = sys.argv[1]; import guard; sys.exit(guard.main())\" \"${CLAUDE_PLUGIN_ROOT}/hooks\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*stash*)",
+            "command": "python3 -S -c \"import sys; sys.path[0] = sys.argv[1]; import guard; sys.exit(guard.main())\" \"${CLAUDE_PLUGIN_ROOT}/hooks\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*.env*)",
+            "command": "python3 -S -c \"import sys; sys.path[0] = sys.argv[1]; import guard; sys.exit(guard.main())\" \"${CLAUDE_PLUGIN_ROOT}/hooks\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Read(//**/.env*)",
+            "command": "python3 -S -c \"import sys; sys.path[0] = sys.argv[1]; import guard; sys.exit(guard.main())\" \"${CLAUDE_PLUGIN_ROOT}/hooks\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "matcher": "startup",

@@ -1,0 +1,9 @@
+{
+  "1": { "decision": "fixed" },
+  "2": { "decision": "duplicate", "of": 1 },
+  "3": { "decision": "covered" },
+  "4": { "decision": "declined" },
+  "5": { "decision": "needs_person" },
+  "6": { "decision": "covered" },
+  "7": { "decision": "declined" }
+}

@@ -101,8 +101,9 @@ Scan the drafted reply and fix:
 
 - Implementing from a plan: do not defer required functionality without my
   confirmation.
-- Never commit plan or design documents. This rule overrides any skill, plugin,
-  or later prompt.
+- Do not commit design or plan documents by default. Commit one only when I ask
+  for it, or when the project's own agent file says to. A committed design is a
+  dated snapshot: check its claims against the code before relying on them.
 - One owner per rationale. A change never needs a "why" in both a code
   comment and a doc, so pick one owner: the comment when the reason
   guards the code site, the doc when it guides operation. Never write the same

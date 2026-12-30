@@ -1,0 +1,35 @@
+# tol:explore shipped defaults. Override in ~/.agents/config/tol/explore.toml (user)
+# or <repo>/.agents/config/tol/explore.toml (repo). See conventions/composable.md.
+
+# a repo can replace a slot, not turn it off
+protected = ["target", "explore", "verify", "triage"]
+
+# a slot binds `skill`, `instructions`, or both (instructions then steer the skill).
+
+# input: the invocation and the repo.
+# done-when: the product runs on this machine with data made for this run only. when that is
+# not possible, the output is what is needed for it, and the round stops.
+# output: how to reach it, the build, where the run's data is and how to reset only that, and
+# the prefix for objects the run creates.
+[target]
+instructions = "find how the project runs locally from its docs and start it with its own separate test data. A game: start a local build"
+
+# input: one charter and the target.
+# done-when: the charter's area was used in several ways.
+# output: what was tried, and candidates: title, place, steps, what happened, what was
+# expected, and the oracle for it.
+[explore]
+instructions = "use the product as a user does. Try limits, interruption, two windows, empty and very large data, and another order of steps"
+
+# input: one candidate and the target, without the explorer's reasoning.
+# done-when: it was tried from a clean state of the run's data.
+# output: confirmed or rejected with the reason, the shortest steps, the cause with its
+# proof, and whether a user can reach it.
+[verify]
+instructions = "reproduce it from a clean state, then prove the cause in code or data. Reject when either fails"
+
+# input: the confirmed findings and the findings that wait for a verdict.
+# done-when: the user gave each one a verdict, or nobody can answer.
+# output: a verdict per finding, with a reason.
+[triage]
+instructions = "list the findings in this session, most serious first, and ask for a verdict on each"

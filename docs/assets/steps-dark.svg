@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 318" width="640" height="318" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="22">
+<title>A fixed order of steps, with one step swapped</title>
+<g fill="#a3b5bf" font-size="21"><text x="0" y="22">Fixed order</text><text x="210" y="22">Swappable steps</text></g>
+<path fill="#a9c4d2" d="M0 38H206V53.0L191 47.0V77.0L206 71.0V107.0L191 101.0V131.0L206 125.0V161.0L191 155.0V185.0L206 179.0V215.0L191 209.0V239.0L206 233.0V269.0L191 263.0V293.0L206 287.0V302H0Z"/>
+<text x="16" y="69" font-weight="600" fill="#0f2430">requirements</text>
+<path fill="#20323d" d="M210 38H436V86H210V69.0L193 75.0V49.0L210 55.0Z"/>
+<text x="228" y="69" fill="#dce8ee">agreed with you</text>
+<text x="16" y="123" font-weight="600" fill="#0f2430">design</text>
+<path fill="#20323d" d="M210 92H436V140H210V123.0L193 129.0V103.0L210 109.0Z"/>
+<text x="228" y="123" fill="#dce8ee">a short design</text>
+<text x="16" y="177" font-weight="600" fill="#0f2430">implement</text>
+<path fill="#20323d" d="M210 146H436V194H210V177.0L193 183.0V157.0L210 163.0Z"/>
+<text x="228" y="177" fill="#dce8ee">a fresh agent</text>
+<text x="16" y="231" font-weight="600" fill="#0f2430">review</text>
+<path fill="#20323d" d="M210 200H436V248H210V231.0L193 237.0V211.0L210 217.0Z"/>
+<text x="228" y="231" fill="#dce8ee">tol:review</text>
+<text x="16" y="285" font-weight="600" fill="#0f2430">test</text>
+<path fill="#f5bd1f" d="M210 254H436V302H210V285.0L193 291.0V265.0L210 271.0Z"/>
+<text x="228" y="285" fill="#2b2000" font-weight="600">your browser test</text>
+<path fill="none" stroke="#7f97a4" stroke-width="2" d="M482 254H638V302H482V285.0L465 291.0V265.0L482 271.0Z"/>
+<text x="500" y="285" fill="#a3b5bf">tol:test</text>
+</svg>

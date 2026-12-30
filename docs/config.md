@@ -1,0 +1,69 @@
+[Back to the README](../README.md)
+
+# How the config works
+
+## The problem
+
+Every team tests and reviews differently. A frontend team drives a browser. A pipeline team
+replays data. With ordinary skills you get one of two results: each team copies the skill and
+the copies drift apart, or one skill grows a branch for every team.
+
+## The idea
+
+A **composite** skill owns an outcome and a list of named steps. It does not know how a step
+is done. Config binds each step to another skill, to plain instructions, or to both.
+
+`/tol:review` is the same skill in both of these repos:
+
+```toml
+# frontend repo: .agents/config/tol/review.toml
+[lenses.accessibility]
+instructions = "keyboard use, focus order, labels, contrast"
+```
+
+```toml
+# data pipeline repo: .agents/config/tol/review.toml
+[lenses.reruns]
+instructions = "running the job twice gives the same rows, and a crash halfway loses nothing"
+[lenses]
+docs = "off"
+```
+
+The first repo adds a lens. The second adds another one and turns the `docs` lens off.
+
+## Where settings come from
+
+Each layer changes the one before it:
+
+1. The defaults that ship with the skill.
+2. `~/.agents/config/tol/<skill>.toml`, for you.
+3. `.agents/config/tol/<skill>.toml`, for the repo.
+4. `key=value` after the command, for one run.
+
+Two parts skip the repo layer. The daily run of `lessons` ignores it, and `render-farm` takes its
+list of PCs only from your own file.
+
+## Check your settings
+
+`/tol:orchestrate dry-run` prints every setting and the layer it came from. It works for every
+composite skill.
+
+An unknown key or a missing skill stops the run. It never falls back to a default without
+telling you.
+
+## The composite skills
+
+Each file lists the settings and their defaults:
+
+- [orchestrate](../plugins/tol/skills/orchestrate/config.toml)
+- [review](../plugins/tol/skills/review/config.toml)
+- [test](../plugins/tol/skills/test/config.toml)
+- [lessons](../plugins/tol/skills/lessons/config.toml)
+- [fan-edit](../plugins/tol/skills/fan-edit/config.toml)
+- [render-farm](../plugins/tol/skills/render-farm/config.toml)
+
+The full rules are in [composable.md](../plugins/tol/conventions/composable.md). The merge is one
+small script, [layers.py](../plugins/tol/bin/layers.py), with
+[tests](../plugins/tol/bin/test_layers.py).
+
+🤖 Generated with stochastic optimism by clankers 🤖

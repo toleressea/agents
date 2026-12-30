@@ -299,14 +299,40 @@ class RunTest(unittest.TestCase):
         self.assertIn("\nCloses #1\n", text)
         self.assertEqual(self.called("commit")[0][0][-1], "fix: issue #3 and more")
 
-    def test_only_an_open_pr_of_the_repo_itself_blocks(self):
-        pr = {"url": "u", "headRefName": "lessons/x", "isCrossRepository": True}
-        self.prs = [pr, pr | {"headRefName": "other", "isCrossRepository": False}]
-        self.assertIn("pr/1", daily.run_and_record())
-        self.seen.unlink()
-        self.prs = [pr | {"isCrossRepository": False}]
-        self.assertIn("waiting for review of u", daily.run_and_record())
-        self.assertEqual(len(self.called("-p")), 1)
+    def test_an_open_pr_of_the_repo_holds_back_only_its_own_lessons(self):
+        body = "- #2: not a decision\r\n\r\n## Decisions\r\n\r\n- #1: declined. as #2 says\r\n"
+        pr = {"url": "u", "headRefName": "lessons/x", "body": body}
+        for name, own, expected in (
+            ("lessons PR", {"isCrossRepository": False}, [2]),
+            ("from a fork", {"isCrossRepository": True}, [1, 2]),
+            ("other branch", {"isCrossRepository": False, "headRefName": "y"}, [1, 2]),
+        ):
+            with self.subTest(name):
+                self.seen.unlink(missing_ok=True)
+                self.prs = [pr | own]
+                self.issues = [issue(n, "2026-01-01T00:00:00Z") for n in (1, 2)]
+                self.result, read = decide(fixed=expected), []
+                self.edit = lambda clone, read=read: (
+                    read.extend(json.loads((clone / ".git/lessons.json").read_text())),
+                    (clone / "docs/a.md").write_text("new"),
+                )
+                self.assertIn("pr/1", daily.run_and_record())
+                self.assertEqual(expected, [i["number"] for i in read])
+                text = self.called("pr", "create")[-1][1]["input"]
+                self.assertEqual(expected == [2], "changes of the open u." in text)
+
+    def test_nothing_runs_when_open_prs_cover_every_lesson(self):
+        body = "\n## Decisions\n\n- #1: fixed. x"
+        self.prs = [
+            {
+                "url": "u",
+                "headRefName": "lessons/x",
+                "isCrossRepository": False,
+                "body": body,
+            }
+        ]
+        self.assertEqual("no new lessons", daily.run_and_record())
+        self.assertEqual([], self.called("-p"))
 
     def test_a_failed_close_does_not_stop_the_others(self):
         self.issues = [issue(n, "2026-01-01T00:00:00Z") for n in (1, 2, 3)]
@@ -346,12 +372,17 @@ class RunTest(unittest.TestCase):
         self.assertEqual(daily.run_and_record(), "no new lessons")
         self.assertEqual(self.failed.read_text(), "#2 stays open")
         self.prs = [
-            {"url": "u", "headRefName": "lessons/x", "isCrossRepository": False}
+            {
+                "url": "u",
+                "headRefName": "lessons/x",
+                "isCrossRepository": False,
+                "body": "\n## Decisions\n\n- #1: fixed. x",
+            }
         ]
-        self.assertIn("waiting for review", daily.run_and_record())
+        self.seen.unlink()
+        self.assertEqual(daily.run_and_record(), "no new lessons")
         self.assertEqual(self.failed.read_text(), "#2 stays open")
         self.prs = []
-        self.seen.unlink()
         self.assertIn("pr/1", daily.run_and_record())
         self.assertFalse(self.failed.exists())
 

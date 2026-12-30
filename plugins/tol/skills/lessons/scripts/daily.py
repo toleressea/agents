@@ -185,6 +185,12 @@ def report(decisions):
     return "\n".join(lines)
 
 
+def decided_in(body):
+    """The issues that the Decisions list of a lessons PR names."""
+    decisions = body.replace("\r\n", "\n").rpartition("\n## Decisions\n")[2]
+    return {int(n) for n in re.findall(r"^- #(\d+): ", decisions, re.MULTILINE)}
+
+
 def sh(*cmd, **kw):
     kw = {"timeout": 300, "stdin": subprocess.DEVNULL, **kw}
     if "input" in kw:
@@ -229,11 +235,13 @@ def run():
         "--limit",
         "100",
         "--json",
-        "url,headRefName,isCrossRepository",
+        "url,headRefName,isCrossRepository,body",
     )
-    for pr in json.loads(prs):
-        if pr["headRefName"].startswith(BRANCH) and not pr["isCrossRepository"]:
-            return f"waiting for review of {pr['url']}"
+    waiting = [
+        pr
+        for pr in json.loads(prs)
+        if pr["headRefName"].startswith(BRANCH) and not pr["isCrossRepository"]
+    ]
 
     # only the operator's own issues and comments: anyone can write on a public repo
     me = sh("gh", "api", "user", "--jq", ".login")
@@ -241,6 +249,9 @@ def run():
         sh("gh", "issue", "list", "--repo", repo, "--label", label, "--author", me,
            "--limit", "200", "--json", "number,title,body,comments,createdAt")
     )  # fmt: skip
+    # a new comment on a lesson in an open PR waits until that PR is closed
+    decided = {n for pr in waiting for n in decided_in(pr["body"])}
+    issues = [i for i in issues if i["number"] not in decided]
     latest = newest(issues, me)
     for issue in issues:
         issue["comments"] = [
@@ -290,9 +301,11 @@ def run():
             branch = f"{BRANCH}{datetime.now():%Y-%m-%d-%H%M%S}"
             title = unlink_issues(result["title"].splitlines()[0])
             closes = "\n".join(f"Closes #{n}" for n in fixed)
+            urls = ", ".join(pr["url"] for pr in waiting)
+            also = f"Made without the changes of the open {urls}.\n\n" if urls else ""
             body = (
                 f"{unlink_issues(result['body'])}\n\n## Decisions\n\n{decisions}\n\n"
-                f"The daily session ran no tests.\n\n{closes}\n\n{CLANKERS}\n"
+                f"The daily session ran no tests.\n\n{also}{closes}\n\n{CLANKERS}\n"
             )
             # hooks could change the commit after the check
             no_hooks = Path(tmp) / "no-hooks"

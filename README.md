@@ -102,7 +102,7 @@ outside auto mode.
 | `/tol:usage-loop` | Runs a long job inside a usage budget you set. Pauses at a cap and writes a handoff so the work can resume. Works across your own accounts with `cswap`. |
 | `/tol:model-routing` | Weekly refresh, from evidence, of which model and effort to use for which work. |
 | `/tol:pretty-html` | Self-contained HTML reports, with notes, a sandbox for tuning games, and a balance matrix. |
-| `/tol:unity-cli` | Drives a running Unity Editor from the terminal. |
+| `/tol:unity-cli` | Drives a running Unity Editor from the terminal. Adds tested rules to Unity's own `unity-pipeline` skill, and reads your project's rules from `.agents/tol/unity-cli/README.md` ([example](plugins/tol/skills/unity-cli/examples/project-extension.md)). |
 | `/tol:commit [all]` | One commit per discrete change. |
 | `/tol:yt-transcript` | Pulls a YouTube transcript and answers questions about it. Needs `yt-dlp[default,curl-cffi]` and Node.js. |
 | `/tol:yt-summary <url> [instructions]` | Turns a YouTube video into a one-page HTML summary with timestamp links. Uses `yt-transcript`, `pretty-html` and the `frontend-design` plugin skill. |

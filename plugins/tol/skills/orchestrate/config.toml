@@ -16,8 +16,9 @@ rounds = 3
 # where the work happens. The user merges, always.
 workspace = "one branch named orch/<run>, items one after another. Use a git worktree per group of items only when the user asks for parallel work"
 
-# where an approved design is saved, relative to the repo root
-design_dir = "docs/specs"
+# where a design is saved: the run folder, or a path relative to the repo root, such as
+# "docs/specs", for a project that wants its designs committed
+design_dir = "the run folder"
 
 # phases that wait for the user before the next one starts. After them, the run asks
 # only when something under `stops` comes up, and twice for a deep item. A repo can add "design".

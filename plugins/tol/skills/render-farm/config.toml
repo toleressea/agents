@@ -1,0 +1,26 @@
+# tol:render-farm shipped defaults. Your PCs belong in ~/.agents/config/tol/render-farm.toml, never in a repo.
+# See conventions/composable.md.
+
+extensible = ["workers"]
+
+# ask: get the operator's OK before a run longer than long_run_minutes. auto: go on
+approve_long_runs = "ask"
+long_run_minutes = 15
+
+# one table per PC. Example for the user file:
+#   [workers.main]
+#   url = "http://127.0.0.1:8199"
+#   encode = true          # does the short encode and decode steps. Give it the most RAM
+#   sample = true          # false: only the light steps, so you can keep using this PC
+#   speed = 1.0            # relative speed. A slow PC skips jobs that faster ones finish sooner
+#   [workers.attic]
+#   ssh = "user@192.0.2.10"
+#   key = "~/.ssh/render_farm"
+#   local_port = 8201      # a free port on the main PC, one per helper
+#   folder = 'D:\render'   # worker.py installs here and nowhere else. No spaces
+#   torch = "https://..."  # optional: PyTorch package index, for a card that setup does not know
+#   speed = 0.5
+#   max_frames = 1         # optional: stills only, for a card with little memory
+#   use = false            # optional: leave this PC out for now
+#   owner = "a friend"     # optional: ask this person's hours before each long run
+[workers]

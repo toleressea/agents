@@ -96,6 +96,7 @@ outside auto mode.
 | `/tol:review` | Composite. Reviews a change through configurable lenses and verifies each finding. |
 | `/tol:test` | Composite. Tests a change in stages: static, unit, integration, smoke, e2e. |
 | `/tol:lessons <skill> <what happened>` | Composite. Records a lesson about a skill as a GitHub issue. The other skills call it, and [a daily review](#lessons) turns the issues into a PR. |
+| `/tol:render-farm` | Composite. Shares ComfyUI jobs between the GPUs of several PCs over SSH. Sets up a new helper PC with one command, tests its graphics card and measures its speed. |
 | `/tol:watch-session` | Follows another Claude Code session live and checks its claims. |
 | `/tol:usage-loop` | Runs a long job inside a usage budget you set. Pauses at a cap and writes a handoff so the work can resume. Works across your own accounts with `cswap`. |
 | `/tol:model-routing` | Weekly refresh, from evidence, of which model and effort to use for which work. |

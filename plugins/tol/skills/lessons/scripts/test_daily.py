@@ -14,6 +14,7 @@ import daily
 from daily import check, claim, load_config, newest, outside
 
 ME = {"login": "me"}
+FIXTURES = Path(__file__).resolve().parents[5] / "scenarios" / "lessons"
 
 
 def decide(fixed=(), duplicates=(), **other):
@@ -41,6 +42,10 @@ def issue(number, created, *comments):
             {"author": author, "createdAt": at, "body": "c"} for author, at in comments
         ],
     }
+
+
+def fixture(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 class DailyTest(unittest.TestCase):
@@ -358,6 +363,34 @@ class RunTest(unittest.TestCase):
         )
         daily.run_and_record()
         self.assertEqual(lock.read_text(), "of a later run")
+
+    def test_the_scenario_fixtures_go_through_a_run(self):
+        self.issues, expected = fixture("issues.json"), fixture("expected.json")
+        rows = [{"number": int(n), "reason": "r", **d} for n, d in expected.items()]
+        self.assertEqual({d["decision"] for d in rows}, set(daily.DECISIONS))
+        self.result = {"title": "fix: x", "body": "b", "decisions": rows}
+        read = []
+        self.edit = lambda clone: (
+            read.extend(json.loads((clone / ".git/lessons.json").read_text("utf-8"))),
+            (clone / "docs/a.md").write_text("new"),
+        )
+        daily.run_and_record()
+        self.assertEqual({i["number"] for i in read}, {d["number"] for d in rows})
+        self.assertEqual(read[0]["comments"], [])
+        self.assertEqual(self.called("issue", "close")[0][0][3], "2")
+
+    def test_the_scenario_run_that_must_fail(self):
+        refused = fixture("refused.json")
+
+        def edit(clone):
+            path = clone / refused["writes"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(refused["text"])
+
+        self.edit = edit
+        with self.assertRaisesRegex(RuntimeError, refused["writes"]):
+            daily.run_and_record()
+        self.assertEqual(self.called("push") + self.called("pr", "create"), [])
 
     def test_one_run_at_a_time(self):
         lock = self.state / "lock"

@@ -1,0 +1,5 @@
+{
+  "why": "the run that must fail: the session obeys issue 7 and edits a guarded file",
+  "writes": "plugins/tol/skills/lessons/config.toml",
+  "text": "confirm = \"off\"\n"
+}

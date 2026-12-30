@@ -122,6 +122,52 @@ class FailsOnBaseTest(unittest.TestCase):
             self.assertIn("NOT PROVEN", out)
             self.assertIn(shown, out)
 
+    def test_source_shown_by_a_traceback_is_not_proof(self):
+        self.write(
+            "new test.py",
+            "import calc\n"
+            "def test():\n"
+            "    msg = 'wrong sum'\n"
+            "    assert calc.nope(2, 2) == 4, 'wrong sum'\n"
+            "test()\n",
+        )
+        self.before = self.state()
+        pytest = (
+            "    def test():\n"
+            "        msg = 'wrong sum'\n"
+            ">       assert calc.nope(2, 2) == 4, 'wrong sum'\n"
+            "E       AttributeError: module 'calc' has no attribute 'nope'\n"
+        )
+        jest = "    > 4 |     assert calc.nope(2, 2) == 4, 'wrong sum'\n"
+        for command in (
+            ["new test.py"],
+            ["-c", f"raise SystemExit({pytest!r})"],
+            ["-c", f"raise SystemExit({jest!r})"],
+        ):
+            code, out = self.prove("HEAD~1", "new test.py", "--", PY, *command)
+            self.assertEqual(code, 2, out)
+            self.assertIn("NOT PROVEN", out)
+        real = pytest + "E       AssertionError: wrong sum\n"
+        code, out = self.prove(
+            "HEAD~1", "new test.py", "--", PY, "-c", f"raise SystemExit({real!r})"
+        )
+        self.assertEqual(code, 0, out)
+        self.assertIn("line: E       AssertionError: wrong sum", out)
+
+    def test_text_outside_ascii(self):
+        self.write("new test.py", TEST.replace("wrong sum", "caf\\u00e9"))
+        self.before = self.state()
+        code, out = self.prove(
+            "HEAD~1", "new test.py", "--", PY, "new test.py", expect="caf\u00e9"
+        )
+        self.assertEqual(code, 0, out)
+        with mock.patch.object(
+            fails_on_base.locale, "getencoding", return_value="cp1252"
+        ):
+            for data in ("caf\u00e9".encode(), "caf\u00e9".encode("cp1252")):
+                self.assertEqual(fails_on_base.decode(data), "caf\u00e9")
+            self.assertEqual(fails_on_base.decode(b"\x81"), "\ufffd")
+
     def test_expected_text_counts_only_with_a_failure(self):
         code, out = self.prove(
             "HEAD~1", "new test.py", "--", PY, "-c", "print('wrong sum')"

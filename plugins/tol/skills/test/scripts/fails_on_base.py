@@ -7,8 +7,9 @@ it, runs the command there in the same subfolder as the current one, prints the 
 output and the result, and removes the worktree. A given file that no longer exists in
 the checkout is removed from the worktree too, so list both names of a renamed file.
 
-TEXT is what only the bug's own failure prints, such as the wrong value. Without it, a
-missing import or a wrong path would look like the bug.
+TEXT is what only the bug's own failure prints, such as `assert 0 == 4`. Without it, a
+missing import or a wrong path would look like the bug. A line of the test files that a
+traceback repeats does not count.
 
 Exit codes: 0 the command fails on base with TEXT in its output, 1 it passes on base,
 2 it could not run, or it failed without TEXT.
@@ -17,7 +18,9 @@ Exit codes: 0 the command fails on base with TEXT in its output, 1 it passes on 
 import argparse
 import collections
 import contextlib
+import locale
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -161,13 +164,31 @@ def worktrees(top, env):
     return [os.path.normcase(Path(x[9:])) for x in lines if x.startswith("worktree ")]
 
 
-def report(code, log, expect, sha, timeout):
+def decode(data):
+    # on Windows many programs write the locale's encoding to a file
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode(locale.getencoding(), errors="replace")
+
+
+def lines(path):
+    with open(path, "rb") as f:
+        for line in f:
+            yield decode(line).rstrip()
+
+
+def bare(line):
+    """The line without what test runners print before a source line: `>`, `E`, `12 |`."""
+    return re.sub(r"^(?:\s|>|E\s|\d+\s*\|)+", "", line)
+
+
+def report(code, log, expect, source, sha, timeout):
     """Print the end of the output and the result. Returns the exit code."""
-    with open(log, encoding="utf-8", errors="replace") as f:
-        # the last match: a traceback shows the source line before the message
-        found = collections.deque((x.strip() for x in f if expect in x), maxlen=1)
-        f.seek(0)
-        print("".join(collections.deque(f, maxlen=60)).rstrip())
+    print("\n".join(collections.deque(lines(log), maxlen=60)).rstrip())
+    # a traceback shows the test's source for any error, also before the real message
+    matches = (x.strip() for x in lines(log) if expect in x and bare(x) not in source)
+    found = collections.deque(matches, maxlen=1)
     print("---")
     if code is None:
         print(f"COULD NOT RUN: stopped after {timeout:g} seconds on base {sha[:12]}")
@@ -182,6 +203,7 @@ def report(code, log, expect, sha, timeout):
     if not found:
         print(f"NOT PROVEN on base {sha[:12]}: exit code {code}, without {expect!r}")
         print("Read the output: is this the bug, or did the tests not run?")
+        print("A line of the test files that a traceback repeats does not count.")
         return NO_PROOF
     print(f"FAILS ON BASE {sha[:12]}: exit code {code}")
     print(f"line: {found[0]}")
@@ -212,9 +234,10 @@ def prove(base, files, command, expect, timeout):
         if not cwd.is_dir():
             raise CannotRun("the current folder does not exist on base")
         log = tree.with_name("output.txt")
+        source = {bare(x) for f in files if Path(f).is_file() for x in lines(f)}
         code = run(command, cwd, env, log, timeout)
         # before the cleanup, which can fail or be killed
-        return report(code, log, expect, sha, timeout)
+        return report(code, log, expect, source, sha, timeout)
     finally:
         for name in ("SIGINT", *STOPS):
             if hasattr(signal, name):

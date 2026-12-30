@@ -26,8 +26,7 @@ If the block above is missing (another agent, or the command did not run), read
    folder, with a command of its own: a check written after the output copies the output. One check per
    thing that must be true, one for each entry point of a feature, and one for each class of input or error.
    When the caller gives acceptance checks with ids (`AC1`), each id gets its own check with that one id in
-   the title. For a bug that has a fix, one check is the proof: its test fails without the fix. Each check
-   has:
+   the title. For a bug that has a fix, one check is the proof: its test fails without it. Each has:
    - **Oracle:** the independent source of the expected value: the requirement, what the user sees, the
      stored record, or the same request against the old code. Never the change's description, its code or
      its own output. When results differ from the old code, first run the old code twice: it may vary.
@@ -43,11 +42,12 @@ If the block above is missing (another agent, or the command did not run), read
      `none-found` when the stage has no tests, else `fail`, never `pass`. When cheap, compare with the base.
    - **Proof of a bug's test:** in the stage that holds the test, run from the folder the tests run in:
      `python3 "${CLAUDE_SKILL_DIR}/scripts/fails_on_base.py" --expect "<text>" <commit before the fix> <test file>... -- <test command>`.
-     The text is what only the bug prints, such as the wrong value, not a test name or a line of the test's
-     code. It uses a temporary worktree: never switch the checkout. Exit code 0: proven, keep the `line:` it
-     prints. 1: the test passes there, so the check is `failed`. 2: read the output and correct the call,
-     else `not_verified`, `MUST`. A fix without a test gets a temporary one, deleted after. If none can
-     fail, record why.
+     The text is the bug's full failure message, such as `assert 0 == 4`, never a bare value or a test name.
+     It uses a temporary worktree: never switch the checkout. A fix without a test gets a temporary one,
+     deleted after. Exit code 0: `verified`, `proof: fails` with the `line:` it prints. 1, the test passes
+     there: `failed`, `proof: missing`. 2: read the output and correct the call. Still 2: `not_verified`,
+     `MUST`, `proof: missing`. Only when the fix changes no behavior, or the bug needs something this
+     machine lacks: `not_verified`, `SHOULD`, `proof: none` with that reason.
    - Do not pipe a test command into `tail` or another command: its exit code is then lost.
    - Observe what the check claims. "The page loaded" and "no errors" prove nothing about a feature. A
      mocked response proves rendering only. Open each screenshot before you cite it.
@@ -59,15 +59,14 @@ If the block above is missing (another agent, or the command did not run), read
    - `SHOULD`: regression risk next to the change, such as other callers.
    - `COULD`: a low-risk extra.
    - `WONT`: left out on purpose. Name the user's answer that accepted it, else use another tier.
-5. **Fix.** `off`: skip. `ask`: offer fixes for the failures and wait. `apply`: fix, up to `rounds` times.
-   After each fix, rerun the failed stage and every stage before it, then run the stages that `fail_fast`
-   skipped, and set every status again from the last run.
+5. **Fix.** `off`: skip. `ask`: offer fixes for the failures and wait. `apply`: fix, up to `rounds` times. A
+   code change makes every earlier result out of date: run all stages again, and set each status from that
+   run.
 6. **Report.** Gaps first: each `not_verified` check with its tier and reason, `MUST` at the top, or
-   `gaps: none`. For a bug that has a fix: `proof: fails` with its line, or `proof: none` with the reason no
-   test can fail. Then two tables: check, oracle, precondition, status, evidence, and stage, result, command
-   or method, evidence. Then one line: `tests: fail` with the first failure when a stage or check failed or
-   that proof is missing, `tests: not run` when no stage ran any test (also when `static` passed), else
-   `tests: pass`. Add the number of open `MUST` gaps, if any.
+   `gaps: none`. For a bug that has a fix, the `proof:` line. Then two tables: check, oracle, precondition,
+   status, evidence, and stage, result, command or method, evidence. Then one line: `tests: fail` with the
+   first failure when a stage or check failed or the proof is `missing`, `tests: not run` when no stage ran
+   any test (also when `static` passed), else `tests: pass`. Add the number of open `MUST` gaps, if any.
 
 ## Lessons
 

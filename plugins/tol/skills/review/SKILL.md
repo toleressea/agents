@@ -20,12 +20,12 @@ If the block above is missing (another agent, or the command did not run), read
 
 ## Steps
 
-1. **Scope.** Build the diff the `scope` slot describes. If it is empty, stop. When the caller expected
-   changes there, that is `review: error`: name the checkout, branch and range you used. Note its commits
-   (base and head sha) and its list of files. When the caller asks to review a fix for earlier findings, the
-   scope is only the fix: its commits, or its uncommitted changes when the caller names them. Only the
-   correctness lens runs, unless the caller says otherwise. When the config turns that lens off, run the
-   lenses that are left.
+1. **Scope.** Build the diff the `scope` slot describes. If it is empty, report that with the checkout,
+   branch and range you used, and stop. The result is `review: error` when the caller expected changes
+   there. Note its commits (base and head sha) and its list of files. When the caller asks to review a fix
+   for earlier findings, the scope is only the fix: its commits, or its uncommitted changes when the caller
+   names them. Only the correctness lens runs, unless the caller says otherwise. When the config turns that
+   lens off, run the lenses that are left.
 2. **State before.** In the checkout under review, keep the output of `git rev-parse HEAD` and
    `git status --porcelain --branch`. With uncommitted changes in scope, also keep
    `git diff HEAD | git hash-object --stdin` and `git hash-object <each untracked file in scope>`, because

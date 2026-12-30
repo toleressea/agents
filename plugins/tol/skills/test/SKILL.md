@@ -23,22 +23,36 @@ If the block above is missing (another agent, or the command did not run), read
 1. **Target.** What to test: the arguments, else the uncommitted changes plus
    commits not on the default branch. For a bug, the target is a reproduction:
    the stage that reproduces it must fail before a fix and pass after.
-2. **Stages.** Run each stage in `order` that is still in the effective config.
+2. **Checks.** Write them before you run anything, one per thing that must be true. A feature
+   with several entry points gets one check for each. Input and error handling gets one for
+   each class of input. Each check has:
+   - **Oracle:** the independent source of the expected value: what the user sees, the stored
+     record, a spec, or the same request against the old code. Never the change's description,
+     its code or its own output. When results differ from the old code, run the old code
+     several times first, because it may differ from itself.
+   - **Precondition:** the state the check needs, and one command that proves the state exists.
+     When it is missing, create it, or mark the check `not verified`, never `failed`.
+3. **Stages.** Run each stage in `order` that is still in the effective config, with the checks
+   it can answer.
    - Run it inline, unless it is bound to a skill: then invoke that skill with the
-     target and the stage's instructions.
+     target, its checks and the stage's instructions.
    - Before `smoke` and `e2e`, show that the build under test is newer than the last
-     changed source file, or build again.
+     changed source file, or build again. When possible, also show something only the new code does.
    - Record `pass`, `fail`, or `none-found`, the command or method, and evidence.
    - Never mark a stage `pass` without output that shows it ran.
    - For a test stage, record the command, the number of tests that ran and the output line
      that shows the number. Zero tests is never a `pass`: it is `none-found` when the stage has
      no tests, else `fail`. When it is cheap, compare the number with the base branch.
    - Do not pipe a test command into `tail` or another command: its exit code is then lost.
+   - Observe what the check claims. "The page loaded" and "no errors" prove nothing about a
+     feature. A mocked response proves rendering only. Open each screenshot before you cite it.
+   - A probe script prints every error it catches: an empty result can hide one.
    - `fail_fast = true`: stop at the first `fail`.
-3. **Fix.** `off`: skip. `ask`: offer fixes for the failures and wait.
+4. **Fix.** `off`: skip. `ask`: offer fixes for the failures and wait.
    `apply`: fix, rerun the failed stage and every stage before it, up to `rounds` times.
-4. **Report.** A table: stage, result, command or method, evidence. Then one line:
-   `tests: fail` with the first failure when a stage failed, `tests: not run` when no stage
+5. **Report.** A table: stage, result, command or method, evidence. A second table: check,
+   oracle, precondition, result, evidence. Then one line:
+   `tests: fail` with the first failure when a stage or check failed, `tests: not run` when no stage
    ran any test (also when `static` passed, and the table still shows that), else `tests: pass`.
 
 ## Lessons

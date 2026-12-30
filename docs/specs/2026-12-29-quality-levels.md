@@ -62,7 +62,7 @@ the run ends with the open question. An answer that is not a clear yes leaves th
 - An item raised to deep during `implement` stops before the next code change, gets a design if it has none, and asks
   for the approach. Commits that exist stay on the branch.
 - A deep item cannot skip `design`. A supplied spec that was checked against the code counts as the design.
-- A commit after `approved_result` makes that answer old. Clear the field and ask again.
+- A commit after `approved_result` makes that answer old, and the script then refuses `ready`. Ask again.
 - The user can set `level` in the request. "Quick" in a request is not a level.
 
 ## Files

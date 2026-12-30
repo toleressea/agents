@@ -18,7 +18,8 @@ ITEM = {
     "kind": "change",
     "level": "standard",
     "level_why": "two callers",
-    "phase": "implement",
+    "phase": "requirements",
+    "skipped": ["design"],
     "acceptance": [{"text": "a file downloads"}],
 }
 CHECK = {
@@ -35,7 +36,17 @@ GAP = {
     "tier": "MUST",
 }
 FINDING = {"text": "wrong sum", "cause": "change", "action": "fixed"}
-REVIEW = {"round": 1, "scope": "item", "result": "done"}
+LENS = {"name": "correctness", "result": "none", "files": ["a.py"]}
+REVIEW = {"round": 1, "scope": "item", "result": "done", "lenses": [LENS]}
+STAGE = {
+    "name": "unit",
+    "result": "pass",
+    "command": "pytest",
+    "ran": 2,
+    "line": "2 passed",
+}
+TEST = {"round": 1, "result": "pass", "stages": [STAGE], "checks": [CHECK]}
+COMMIT = {"sha": "c1", "subject": "x"}
 OLD = {
     "run": "old",
     "session": "",
@@ -113,20 +124,23 @@ class StateTest(unittest.TestCase):
         for word in words:
             self.assertIn(word, out)
         self.assertEqual(self.file.read_bytes(), before)
-        self.assertEqual([p.name for p in self.run_dir.iterdir()], ["state.json"])
+        names = {p.name for p in self.run_dir.iterdir()}
+        self.assertLessEqual(names, {"state.json", "state.json.lock"})
         return out
 
-    def start(self, **item):
-        self.ok(
-            "init",
-            value={
-                "repo": str(self.input.parent),
-                "base": "main",
-                "flow": FLOW,
-                "scope": "do it",
-            },
-        )
+    def start(self, phase="implement", **item):
+        """A new run with one item that went through its phases up to `phase`."""
+        value = {"repo": str(self.input.parent), "base": "main"}
+        self.ok("init", value=value | {"flow": FLOW, "scope": "do it"})
+        if item.get("level") == "deep":
+            item = {"skipped": []} | item
         self.ok("append", "run", value={"items": [ITEM | item]})
+        for name in FLOW[1 : FLOW.index(phase) + 1]:
+            if name not in self.item()["skipped"]:
+                self.ok("set", "export", value={"phase": name})
+
+    def add(self, **lists):
+        return self.ok("append", "export", value=lists)
 
     def data(self):
         return json.loads(self.file.read_bytes())
@@ -134,25 +148,28 @@ class StateTest(unittest.TestCase):
     def item(self):
         return self.data()["items"][0]
 
-    def answered(self, words="yes"):
-        name = self.ok("ask", value={"question": "Go?", "items": ["export"]}).strip()
+    def answered(self, words="yes", approves=""):
+        value = {"question": "Go?", "items": ["export"], "approves": approves}
+        name = self.ok("ask", value=value).strip()
         self.ok("answer", name, value={"answer": words})
         return name
 
     def finish(self, checks=(CHECK,), **review):
-        self.ok("append", "export", value={"reviews": [REVIEW | review]})
-        self.ok(
-            "append",
-            "export",
-            value={"tests": [{"round": 1, "result": "pass", "checks": list(checks)}]},
-        )
+        self.add(reviews=[REVIEW | review])
+        failed = any(c["status"] == "failed" for c in checks)
+        result = "fail" if failed else "pass"
+        self.add(tests=[TEST | {"result": result, "checks": list(checks)}])
 
     def ready(self, *missing):
         """Try to finish the item. `missing` is what the refusal must name."""
+        for phase in ("review", "test"):
+            self.ok("set", "export", value={"phase": phase})
         args, value = ("set", "export"), {"phase": "ready"}
         if missing:
             return self.refused(*missing, args=args, value=value)
-        return self.ok(*args, value=value)
+        out = self.ok(*args, value=value)
+        self.assertEqual(self.call("check"), (0, "ok\n"))
+        return out
 
     # commands
 
@@ -165,7 +182,12 @@ class StateTest(unittest.TestCase):
         self.assertEqual(self.item()["acceptance"][0]["id"], "AC1")
         self.assertEqual(self.item()["blocked_on"], "")
         self.assertEqual(self.call("check"), (0, "ok\n"))
-        value = {"repo": ".", "base": "main", "flow": FLOW, "scope": "x"}
+        value = {
+            "repo": str(self.input.parent),
+            "base": "main",
+            "flow": FLOW,
+            "scope": "x",
+        }
         self.refused("exists", args=["init"], value=value)
 
     def test_init_needs_every_field(self):
@@ -173,7 +195,7 @@ class StateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("base: is missing", out)
         value = {"repo": "my repo", "base": "main", "flow": FLOW, "scope": "x"}
-        self.assertIn("path of the checkout", self.call("init", value=value)[1])
+        self.assertIn("absolute path", self.call("init", value=value)[1])
         self.assertFalse(self.run_dir.exists())
 
     def test_set_prints_the_old_and_the_new_value(self):
@@ -201,7 +223,7 @@ class StateTest(unittest.TestCase):
             ("set", "export", {"now": "building"}, "set agent"),
             ("set", "export", {"now": "x", "agent": ""}, "id of the agent"),
             ("set", "export", {"skipped": ["test"]}, "test cannot be skipped"),
-            ("set", "export", {"approved_result": "Q1"}, "not an answered question"),
+            ("set", "export", {"approved_result": "Q1"}, "needs an answered question"),
             ("append", "export", {"title": "x"}, "title: unknown field"),
             ("append", "export", {"commits": "x"}, "needs a list"),
             ("append", "export", {"commits": ["x"]}, "object with sha, subject"),
@@ -277,30 +299,30 @@ class StateTest(unittest.TestCase):
 
     def test_ready_lists_everything_that_is_missing(self):
         self.start(kind="bug", blocked_on="a device")
-        self.ready("AC1: ready: no check ran", "review", "base_proof", "blocked_on")
+        self.ready(
+            "AC1: ready: no check", "no finished review", "base_proof", "blocked_on"
+        )
 
     def test_ready_uses_the_last_check(self):
         self.start()
         failed = CHECK | {"status": "failed"}
         self.finish(checks=[failed])
-        self.ready("the last check failed")
-        again = {"tests": [{"round": 2, "result": "pass", "checks": [CHECK]}]}
-        self.ok("append", "export", value=again)
+        self.ready("AC1: ready: failed", "a failed test round needs a pass")
+        self.add(tests=[TEST])
         self.ready()
 
     def test_a_later_check_of_the_same_round_hides_no_failure(self):
         self.start()
         self.finish(checks=[CHECK | {"status": "failed", "title": "menu"}, CHECK])
-        self.ready("AC1: ready: the last check failed")
+        self.ready("AC1: ready: failed")
 
     def test_ready_with_gaps(self):
         self.start()
         self.finish(checks=[GAP | {"ac": "AC1", "tier": "COULD"}, GAP])
-        self.ready("AC1: ready: not verified", "other caller: ready: not verified")
+        self.ready("AC1: ready: not_verified", "other caller: ready: not_verified")
         name = self.answered()
         checks = [GAP | {"ac": "AC1", "accepted": name}, GAP | {"accepted": name}]
-        test = {"round": 2, "result": "pass", "checks": checks}
-        self.ok("append", "export", value={"tests": [test]})
+        self.add(tests=[TEST | {"checks": checks}])
         self.ready()
 
     def test_a_should_gap_does_not_block(self):
@@ -311,12 +333,14 @@ class StateTest(unittest.TestCase):
     def test_ready_after_a_failed_round_needs_the_user(self):
         self.start()
         self.finish()
-        failed = {"round": 2, "result": "fail"}
-        self.ok("append", "export", value={"tests": [failed]})
-        self.ready("the last test round failed")
+        failed = TEST | {"result": "fail"}
+        self.add(tests=[failed])
+        self.ready("the last test round is `fail`")
         name = self.answered("that test was broken before")
-        failed = {"round": 3, "result": "fail", "accepted": name}
-        self.ok("append", "export", value={"tests": [failed]})
+        # a round where nothing ran does not cancel the failure
+        self.add(tests=[TEST | {"result": "not run", "accepted": name}])
+        self.ready("a failed test round needs a pass")
+        self.add(tests=[failed | {"accepted": name}])
         self.ready()
 
     def test_ready_needs_closed_findings_and_a_done_review(self):
@@ -326,7 +350,7 @@ class StateTest(unittest.TestCase):
         self.ok("set", "export/F1", value={"action": "fixed"})
         error = REVIEW | {"round": 2, "result": "error"}
         self.ok("append", "export", value={"reviews": [error]})
-        self.ready("the last review is not done")
+        self.ready("no finished review of the last commit")
         self.ok("append", "export", value={"reviews": [REVIEW]})
         self.ready()
 
@@ -352,7 +376,7 @@ class StateTest(unittest.TestCase):
         self.start()
         lens = {"name": "correctness", "result": "error"}
         value = {"reviews": [REVIEW | {"lenses": [lens]}]}
-        self.refused("lens in error", args=["append", "export"], value=value)
+        self.refused("none in error", args=["append", "export"], value=value)
         for change, word in (
             ({"oracle": ""}, "oracle"),
             ({"evidence": ""}, "evidence"),
@@ -362,34 +386,225 @@ class StateTest(unittest.TestCase):
             ({"status": "not_verified", "reason": "x", "tier": "WONT"}, "accepted"),
         ):
             with self.subTest(change=change):
-                test = {"round": 1, "result": "pass", "checks": [CHECK | change]}
+                test = TEST | {"checks": [CHECK | change]}
                 self.refused(word, args=["append", "export"], value={"tests": [test]})
 
     def test_stop_after_two_fix_passes_with_a_new_problem(self):
         self.start()
-        fix = REVIEW | {"scope": "fix", "findings": [FINDING | {"cause": "fix"}]}
-        self.assertNotIn("STOP", self.ok("append", "export", value={"reviews": [fix]}))
-        skipped = FINDING | {"cause": "fix", "action": "skipped"}
-        value = {"reviews": [REVIEW | {"findings": [skipped]}]}
-        self.assertNotIn("STOP", self.ok("append", "export", value=value))
-        self.assertIn("STOP", self.ok("append", "export", value={"reviews": [fix]}))
+        found = FINDING | {"cause": "fix", "action": "open"}
+        fix = REVIEW | {"scope": "fix", "findings": [found]}
+        self.assertNotIn("STOP", self.add(commits=[COMMIT], reviews=[fix]))
+        rerun = [fix | {"result": "error"}, fix]
+        self.assertNotIn("STOP", self.add(reviews=rerun))
+        skipped = REVIEW | {"findings": [found | {"action": "skipped"}]}
+        second = [COMMIT | {"sha": "c2"}]
+        failed = fix | {"result": "error"}
+        self.assertNotIn("STOP", self.add(commits=second, reviews=[skipped, failed]))
+        change = REVIEW | {"findings": [found | {"cause": "change"}]}
+        self.assertNotIn("STOP", self.add(reviews=[change]))
+        self.assertIn("STOP", self.add(reviews=[fix]))
+        for n in range(1, 8):
+            self.ok("set", f"export/F{n}", value={"action": "fixed"})
+        self.assertNotIn("STOP", self.add(reviews=[REVIEW]))
+
+    # results belong to a commit and a level
+
+    def test_a_new_commit_needs_a_new_review_and_test(self):
+        self.start()
+        self.add(commits=[COMMIT])
+        self.finish()
+        self.ready()
+        value = {"commits": [COMMIT | {"sha": "c2"}]}
+        self.refused("phase back first", args=["append", "export"], value=value)
+        self.ok("set", "export", value={"phase": "implement"})
+        self.add(**value)
+        self.ready("test round is older", "no finished review of the last commit")
+        self.add(reviews=[REVIEW | {"scope": "fix"}], tests=[TEST])
+        self.ready()
+
+    def test_an_entry_can_name_its_commit(self):
+        self.start()
+        self.add(commits=[COMMIT, COMMIT | {"sha": "c2"}])
+        value = {"reviews": [REVIEW | {"commit": "c9"}]}
+        self.refused("c9 is not in commits", args=["append", "export"], value=value)
+        self.add(reviews=[REVIEW | {"commit": "c1"}], tests=[TEST])
+        self.ready("no finished review of the last commit")
+
+    def test_a_fix_review_alone_is_not_enough(self):
+        self.start()
+        self.finish(scope="fix")
+        self.ready("no finished review of the whole item")
+
+    def test_a_raise_makes_old_results_too_weak_and_a_lower_level_keeps_them(self):
+        self.start(level="light")
+        self.finish()
+        self.ok("set", "export", value={"level": "standard", "level_why": "callers"})
+        self.ready("test round is older", "whole item at this level")
+        self.finish()
+        name = self.answered(approves="level")
+        value = {"level": "light", "level_why": "asked", "level_by": name}
+        self.ok("set", "export", value=value)
+        self.ready()
+
+    def test_every_earlier_check_is_in_the_last_round(self):
+        self.start()
+        menu = CHECK | {"title": "AC1 menu"}
+        self.finish(checks=[CHECK, menu | {"status": "failed"}])
+        self.add(tests=[TEST])
+        self.ready("AC1 menu: ready: a check of an earlier test round is missing")
+        self.add(tests=[TEST | {"checks": [CHECK, menu]}])
+        self.ready()
+
+    def test_an_accepted_failure_keeps_its_status(self):
+        self.start()
+        failed = CHECK | {"status": "failed"}
+        self.finish(checks=[failed])
+        name = self.answered("fine for now")
+        check = failed | {"accepted": name}
+        self.add(tests=[TEST | {"result": "fail", "checks": [check], "accepted": name}])
+        self.ready()
+        self.assertEqual(self.item()["tests"][-1]["checks"][0]["status"], "failed")
+
+    def test_no_tests_here_needs_the_user(self):
+        self.start()
+        self.finish()
+        none = TEST | {"result": "not run", "stages": []}
+        self.add(tests=[none])
+        self.ready("the last test round is `not run`")
+        self.add(tests=[none | {"accepted": self.answered("no tests here")}])
+        self.ready()
+
+    def test_a_phase_is_run_or_skipped(self):
+        self.start()
+        for phase, missing in (("test", "review"), ("ready", "review, test")):
+            value = {"phase": phase}
+            self.refused(f"phase: {missing} comes", args=["set", "export"], value=value)
+        self.ok("set", "export", value={"phase": "requirements"})
+        value = {"phase": "implement", "skipped": []}
+        self.refused("phase: design comes", args=["set", "export"], value=value)
+        value = {"items": [ITEM | {"id": "x", "phase": "review"}]}
+        self.refused("phase: implement comes", args=["append", "run"], value=value)
+
+    def test_rules_that_had_no_test(self):
+        self.start()
+        lens = [LENS | {"result": "error"}]
+        fail = [STAGE | {"result": "fail"}]
+        failed = [CHECK | {"status": "failed"}]
+        decision = {"what": "x", "by": "user", "question": "Q9"}
+        gap = {"title": "x", "status": "not_verified", "tier": "MUST"}
+        for command, target, value, word in (
+            ("set", "export", {"skipped": ["review"]}, "review cannot be skipped"),
+            ("set", "export", {"level_why": " "}, "level_why: is empty"),
+            ("set", "export", {"stamp": {}}, "stamp: cannot be changed"),
+            ("set", "run", {"run": "x"}, "run: cannot be changed"),
+            ("set", "run", {"updated": "x"}, "updated: cannot be changed"),
+            ("set", "export", {"base_proof": {"result": "none"}}, "none needs reason"),
+            (
+                "append",
+                "export",
+                {"reviews": [REVIEW | {"round": "1"}]},
+                "needs a number",
+            ),
+            (
+                "append",
+                "export",
+                {"reviews": [REVIEW | {"round": True}]},
+                "needs a number",
+            ),
+            (
+                "append",
+                "export",
+                {"reviews": [REVIEW | {"lenses": []}]},
+                "done needs the",
+            ),
+            (
+                "append",
+                "export",
+                {"reviews": [REVIEW | {"lenses": lens}]},
+                "done needs",
+            ),
+            ("append", "export", {"tests": [TEST | {"stages": []}]}, "pass needs"),
+            ("append", "export", {"tests": [TEST | {"stages": fail}]}, "pass needs"),
+            ("append", "export", {"tests": [TEST | {"checks": failed}]}, "pass needs"),
+            (
+                "append",
+                "export",
+                {"tests": [TEST | {"stages": [STAGE | {"ran": 0}]}]},
+                "pass needs",
+            ),
+            (
+                "append",
+                "export",
+                {"tests": [TEST | {"stages": [STAGE, *fail]}]},
+                "nothing failed",
+            ),
+            ("append", "export", {"tests": [TEST | {"checks": [gap]}]}, "reason: is"),
+            (
+                "append",
+                "export",
+                {"tests": [TEST | {"checks": [CHECK | {"title": ""}]}]},
+                "title: is empty",
+            ),
+            ("append", "export", {"decisions": [decision]}, "Q9 is not a question"),
+            (
+                "append",
+                "export",
+                {"reviews": [REVIEW | {"findings": [FINDING | {"question": "Q9"}]}]},
+                "Q9 is not a question",
+            ),
+            ("append", "export", {"acceptance": [{"id": "AC1"}]}, "used twice"),
+            (
+                "append",
+                "export",
+                {"reviews": [REVIEW | {"findings": [FINDING | {"id": "F1"}] * 2}]},
+                "used twice",
+            ),
+            ("append", "run", {"items": [ITEM | {"id": "run"}]}, "not `run`"),
+            ("ask", None, {"question": " "}, "question: is empty"),
+            ("ask", None, {"question": "?", "approves": "result"}, "exactly one item"),
+            ("answer", "Q9", {"answer": "x"}, "no question Q9"),
+            ("set", "run", {"summary": "\ud83d"}, "surrogates"),
+        ):
+            with self.subTest(value=value):
+                args = [command, target] if target else [command]
+                self.refused(word, args=args, value=value)
+
+    def test_a_check_counts_for_an_acceptance_check_only_through_ac(self):
+        self.start()
+        self.finish(checks=[CHECK | {"ac": "", "title": "AC1"}])
+        self.ready("AC1: ready: no check")
+
+    def test_a_flow_without_review(self):
+        self.start()
+        self.ok("set", "run", value={"flow": ["requirements", "implement", "test"]})
+        self.add(tests=[TEST])
+        self.ok("set", "export", value={"phase": "test"})
+        self.ok("set", "export", value={"phase": "ready"})
 
     # levels
 
     def test_level_goes_up_freely_and_down_with_an_answer(self):
-        self.start(level="light", phase="design")
+        self.start(level="light", phase="requirements", skipped=[])
         up = {"level": "deep"}
         self.refused("level_why", args=["set", "export"], value=up)
         self.ok("set", "export", value=up | {"level_why": "a migration"})
         down = {"level": "light", "level_why": "the user said so"}
-        self.refused("only the user", args=["set", "export"], value=down)
-        name = self.ok("ask", value={"question": "Lower?"}).strip()
+        self.refused("level_by: needs", args=["set", "export"], value=down)
+        old = self.answered("go")
+        self.refused(
+            "approves=level", args=["set", "export"], value=down | {"level_by": old}
+        )
+        self.refused(
+            "approves=level", args=["set", "export"], value=down | {"level_by": ""}
+        )
+        question = {"question": "Lower?", "items": ["export"], "approves": "level"}
+        name = self.ok("ask", value=question).strip()
         down["level_by"] = name
-        self.refused("not an answered", args=["set", "export"], value=down)
+        self.refused("approves=level", args=["set", "export"], value=down)
         self.ok("answer", name, value={"answer": "yes, light"})
         self.ok("set", "export", value=down)
         self.ok("set", "export", value=up | {"level_why": "auth"})
-        self.refused("only the user", args=["set", "export"], value=down)
+        self.refused("asked after", args=["set", "export"], value=down)
 
     def test_deep_item_needs_both_approvals_and_a_design(self):
         self.start(phase="design", level="deep")
@@ -397,19 +612,57 @@ class StateTest(unittest.TestCase):
         self.refused("design cannot be skipped", args=["set", "export"], value=value)
         go = {"phase": "implement"}
         self.refused("approved_approach", args=["set", "export"], value=go)
-        self.ok("set", "export", value=go | {"approved_approach": self.answered()})
+        other = ITEM | {"id": "other", "skipped": []}
+        self.ok("append", "run", value={"items": [other]})
+        early = self.answered(approves="approach")
+        self.ok("set", "export", value={"design": "spec.md"})
+        value = go | {"approved_approach": early}
+        self.refused("asked after", args=["set", "export"], value=value)
+        value["approved_approach"] = self.answered(approves="approach")
+        self.ok("set", "export", value=value)
+        for phase in ("review", "test"):
+            self.ok("set", "export", value={"phase": phase})
         self.finish()
         self.ready("approved_result")
-        self.ok("set", "export", value={"approved_result": self.answered()})
-        out = self.ok("append", "export", value={"commits": [{"sha": "1"}]})
-        self.assertIn("approved_result: cleared", out)
-        self.ready("approved_result")
+        value = {"approved_result": value["approved_approach"]}
+        self.refused("approves=result", args=["set", "export"], value=value)
+        result = {"approved_result": self.answered(approves="result")}
+        self.ok("set", "export", value=result)
+        # one question serves one item
+        self.refused("approves=result", args=["set", "other"], value=result)
+        # the user has not seen these results
+        self.add(commits=[COMMIT], reviews=[REVIEW], tests=[TEST])
+        self.refused("asked after", args=["set", "export"], value=result)
+        self.ready("approved_result, asked after")
+        self.ok(
+            "set", "export", value={"approved_result": self.answered(approves="result")}
+        )
+        self.ready()
+
+    def test_deep_item_with_a_changed_design_stops(self):
+        self.start(phase="design", level="deep")
+        self.ok("set", "export", value={"design": "spec.md"})
+        name = self.answered(approves="approach")
+        go = {"phase": "implement", "approved_approach": name}
+        self.ok("set", "export", value=go)
+        new = {"design": "spec2.md"}
+        self.refused("Go back to design", args=["set", "export"], value=new)
+        self.ok("set", "export", value=new | {"phase": "design"})
+        for phase in ("implement", "review", "test"):
+            item = ITEM | {
+                "id": "x",
+                "level": "deep",
+                "phase": phase,
+                "skipped": FLOW[1:],
+            }
+            value = {"items": [item]}
+            self.refused("needs design, and", args=["append", "run"], value=value)
 
     def test_raised_during_implement_goes_back_to_design(self):
         self.start()
         up = {"level": "deep", "level_why": "a migration"}
         self.refused("Go back to design", args=["set", "export"], value=up)
-        self.ok("set", "export", value=up | {"phase": "design"})
+        self.ok("set", "export", value=up | {"phase": "design", "skipped": []})
 
     # the file
 
@@ -424,7 +677,7 @@ class StateTest(unittest.TestCase):
         with mock.patch.object(state, "problems", other_writer):
             code, out = self.call("set", "run", value={"summary": "x"})
         self.assertEqual(code, 1)
-        self.assertIn("changed while", out)
+        self.assertIn("another program changed", out)
         self.assertEqual(self.data(), {"other": 1})
 
     def test_replace_is_tried_again_while_the_file_is_open(self):
@@ -470,6 +723,14 @@ class StateTest(unittest.TestCase):
         self.ok("append", "export", value={"decisions": [{"what": "x", "by": "user"}]})
         test = {"round": 2, "result": "pass", "checks": [CHECK | {"status": "pending"}]}
         self.refused("pending", args=["append", "export"], value={"tests": [test]})
+        # a second problem like one that the record has
+        self.ok("set", "export", value={"phase": "test"})
+        value = {"tests": [{"round": 2, "result": "pass", "stages": [STAGE]}]}
+        self.ok("append", "export", value=value)
+        value["tests"][0]["checks"] = [
+            CHECK | {"ac": "", "title": "two", "status": "pending"}
+        ]
+        self.refused("two", args=["append", "export"], value=value)
         self.assertEqual(self.ok("ask", value={"question": "?"}), "Q2\n")
 
     def test_a_broken_file_is_refused(self):
@@ -481,6 +742,57 @@ class StateTest(unittest.TestCase):
         for value in (5, "x", [5], [{"id": [], "reviews": 5}], None):
             self.old_record(lambda r, v=value: r.update(items=v, questions=v))
             self.refused(args=["check"])
+
+    def test_no_folder_and_missing_parents(self):
+        code, out = self.call("set", "run", value={"summary": "x"})
+        self.assertEqual(code, 1)
+        self.assertIn("Start with `init`", out)
+        self.assertFalse(self.run_dir.exists())
+        self.run_dir = self.run_dir / "a" / "b"
+        self.file = self.run_dir / "state.json"
+        self.start()
+
+    def test_a_quoted_home_folder_is_expanded(self):
+        home = str(self.input.parent)
+        env = {"HOME": home, "USERPROFILE": home}
+        value = {"repo": "~", "base": "main", "flow": FLOW, "scope": "x"}
+        self.input.write_text(json.dumps(value), encoding="utf-8")
+        with (
+            mock.patch.dict(os.environ, env),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = state.main(["init", "~/my run", str(self.input)])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.data()["repo"], Path(home).as_posix())
+        self.assertTrue((Path(self.data()["skill"]) / "SKILL.md").is_file())
+
+    def test_parallel_calls_lose_nothing(self):
+        self.start()
+        for n in range(5):
+            calls = []
+            for i in range(4):
+                value = json.dumps({"commits": [{"sha": f"{n}-{i}", "subject": "x"}]})
+                call = subprocess.Popen(
+                    [
+                        sys.executable,
+                        state.__file__,
+                        "append",
+                        str(self.run_dir),
+                        "export",
+                    ],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                call.stdin.write(value.encode())
+                call.stdin.close()
+                calls.append(call)
+            for call in calls:
+                error = call.stderr.read()
+                call.stdout.close()
+                call.stderr.close()
+                self.assertEqual((call.wait(), error), (0, b""))
+        self.assertEqual(len({c["sha"] for c in self.item()["commits"]}), 20)
 
     def test_command_line(self):
         def script(*args, stdin=b""):

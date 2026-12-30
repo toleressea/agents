@@ -5,13 +5,16 @@ usage: state.py <command> <run folder> [target] [file]
   init   <run> [file]           {"repo", "base", "flow", "scope"}: make the record
   set    <run> <target> [file]  replace fields, prints each old and new value
   append <run> <target> [file]  {"<list>": [entries]}: extend lists, prints the new ids
-  ask    <run> [file]           {"question", "items", "options", "recommended"}: prints its id
+  ask    <run> [file]           {"question", "items", "options", "recommended", "approves"}:
+                                prints its id
   answer <run> <Q id> [file]    {"answer": "the user's words"}
   check  <run>                  list the problems, write nothing
 
 The value is JSON from the file, or from stdin. A target is `run`, an item (`csv-export`), or
 an entry with an id (`csv-export/AC1`, `csv-export/F3`). Leave out what you do not know yet.
 Correct a wrong decision, review or test with a new entry that names it.
+Record in the order things happen: a review or test counts only for the commit and level it
+was made for, and an approval only when its question was asked after the last change.
 
 Exit codes: 0 done, 1 refused and nothing written, 2 wrong usage.
 """
@@ -28,10 +31,16 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 LEVELS = ("light", "standard", "deep")
 NUMBER = "number"
 QUESTION = "id of a question"
 ANSWER = "id of an answered question"
+COMMIT = "sha it was made for, the last commit when left out"
 
 # a tuple lists the allowed values, [x] is a list of x, any other string is text.
 # this table drives the checks, the empty entries and the usage text
@@ -41,7 +50,7 @@ ITEM = {
     "kind": ("change", "bug"),
     "level": LEVELS,
     "level_why": "text",
-    "level_by": ANSWER + ", needed to lower the level",
+    "level_by": ANSWER + " that approves level, needed to lower it",
     "phase": "a name in flow, or ready",
     "skipped": ["phase that was left out"],
     "now": "what an agent is doing, empty when none is",
@@ -50,8 +59,8 @@ ITEM = {
     "summary": "what changed and why",
     "branch": "text",
     "design": "path",
-    "approved_approach": ANSWER + ", for a deep item",
-    "approved_result": ANSWER + ", for a deep item",
+    "approved_approach": ANSWER + " that approves approach, for a deep item",
+    "approved_result": ANSWER + " that approves result, for a deep item",
     "acceptance": [{"id": "given: AC1", "text": "text"}],
     "decisions": [
         {
@@ -76,6 +85,8 @@ ITEM = {
             "round": NUMBER,
             "scope": ("item", "fix"),
             "result": ("done", "error"),
+            "commit": COMMIT,
+            "level": "given",
             "lenses": [
                 {
                     "name": "text",
@@ -103,13 +114,15 @@ ITEM = {
         {
             "round": NUMBER,
             "result": ("pass", "fail", "not run"),
-            "accepted": ANSWER + ", for a fail that the user accepts",
+            "commit": COMMIT,
+            "level": "given",
+            "accepted": ANSWER + ", when the user accepts a fail or not run",
             "stages": [
                 {
                     "name": "text",
                     "result": ("pass", "fail", "none-found"),
                     "command": "text",
-                    "ran": NUMBER,
+                    "ran": NUMBER + " of tests that ran",
                     "line": "text",
                 }
             ],
@@ -123,28 +136,32 @@ ITEM = {
                     "evidence": "text, needed by verified and failed",
                     "reason": "text, needed by not_verified",
                     "tier": ("", "MUST", "SHOULD", "COULD", "WONT"),
-                    "accepted": ANSWER + ", needed by WONT",
+                    "accepted": ANSWER + ", when the user accepts it. Needed by WONT",
                 }
             ],
         }
     ],
     "open": ["what is left"],
+    # how many questions existed at the last change. Only a later one can approve it
+    "stamp": {k: NUMBER + ", given" for k in ("approach", "result", "level")},
 }
 ASK = {
     "question": "text",
     "items": ["item id"],
     "options": [{"choice": "text", "shows": "what the user will see"}],
     "recommended": "one of the choices",
+    "approves": ("", "approach", "result", "level"),
 }
 INIT = {
     "repo": "absolute path of the checkout",
     "base": "branch or commit",
     "flow": ["phase"],
-    "scope": "the request, word for word",
+    "scope": "the request, word for word, with its key=value settings",
 }
 RUN = {
     "run": "given",
     "session": "id of the Claude session",
+    "skill": "given: the folder with SKILL.md, to read again when its text is gone",
     **INIT,
     "agreed": "the settled scope",
     "summary": "one line: where the run stands",
@@ -160,7 +177,7 @@ RUN = {
     ],
     "items": [ITEM],
 }
-GIVEN = {"id", "run", "updated"}
+GIVEN = {"id", "run", "skill", "stamp", "updated"}
 
 
 class Refused(Exception):
@@ -188,7 +205,7 @@ def empty(kind):
         return {k: empty(v) for k, v in kind.items()}
     if isinstance(kind, list):
         return []
-    return 0 if str(kind).startswith(NUMBER) else ""
+    return 0 if isinstance(kind, str) and kind.startswith(NUMBER) else ""
 
 
 def fill(kind, value):
@@ -201,8 +218,12 @@ def fill(kind, value):
     return value
 
 
+def plain(value):
+    return value if isinstance(value, list) else []
+
+
 def dicts(value):
-    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+    return [v for v in plain(value) if isinstance(v, dict)]
 
 
 def shape(kind, value, path, where, answers, found):
@@ -269,6 +290,8 @@ def problems(state):
         choices = [o["choice"] for o in q["options"]] or [""]
         if q["recommended"] not in choices:
             found.append((q["id"], "recommended: needs to be one of the choices"))
+        if q["approves"] and len(q["items"]) != 1:
+            found.append((q["id"], "approves: needs exactly one item in items"))
         if not q["question"].strip():
             found.append((q["id"], "question: is empty"))
         if q["status"] == "answered" and not q["answer"].strip():
@@ -296,21 +319,37 @@ def numbered(item):
     }
 
 
+def rank(level):
+    return LEVELS.index(level) if level in LEVELS else -1
+
+
+def approves(run, item, field, kind):
+    """One question serves one approval of one item, and only what existed when it was asked."""
+    for n, q in enumerate(dicts(run.get("questions")), 1):
+        if q.get("id") == item.get(field):
+            return (
+                (q.get("status"), q.get("approves")) == ("answered", kind)
+                and q.get("items") == [item["id"]]
+                and n > item["stamp"][kind]
+            )
+    return False
+
+
 def item_problems(item, run):
     deep = item["level"] == "deep"
     steps = [*run["flow"], "ready"]
     if item["phase"] not in steps:
-        yield (
-            "",
-            f"phase: {item['phase']!r} is not allowed. Allowed: {' | '.join(steps)}",
-        )
+        message = f"{item['phase']!r} is not allowed. Allowed: {' | '.join(steps)}"
+        yield "", f"phase: {message}"
     elif (
         deep
-        and not item["approved_approach"]
         and "implement" in steps[: steps.index(item["phase"]) + 1]
+        and not (
+            item["design"] and approves(run, item, "approved_approach", "approach")
+        )
     ):
-        message = "a deep item needs approved_approach before implement"
-        yield "", f"phase: {message}. Go back to design"
+        message = "a deep item needs design, and approved_approach for it, before"
+        yield "", f"phase: {message} implement. Go back to design"
     if item["level"] and not item["level_why"].strip():
         yield "", "level_why: is empty"
     if item["now"] and not item["agent"]:
@@ -321,9 +360,23 @@ def item_problems(item, run):
     for result, field in (("fails", "line"), ("none", "reason")):
         if item["base_proof"]["result"] == result and not item["base_proof"][field]:
             yield "", f"base_proof: {result} needs {field}"
+    shas = {c["sha"] for c in item["commits"]} | {""}
+    for kind in ("reviews", "tests"):
+        for e in item[kind]:
+            if e["commit"] not in shas:
+                yield f"{kind} {e['round']}", f"commit: {e['commit']} is not in commits"
     for r in item["reviews"]:
-        if r["result"] == "done" and any(x["result"] == "error" for x in r["lenses"]):
-            yield f"review {r['round']}", "result: done with a lens in error"
+        results = [x["result"] for x in r["lenses"]]
+        if r["result"] == "done" and (not results or "error" in results):
+            message = "done needs the lenses that ran, with none in error"
+            yield f"reviews {r['round']}", f"result: {message}"
+    for t in item["tests"]:
+        ran = any(x["result"] == "pass" and x["ran"] > 0 for x in t["stages"])
+        failed = any(x["result"] == "fail" for x in t["stages"])
+        failed = failed or any(c["status"] == "failed" for c in t["checks"])
+        if t["result"] == "pass" and (failed or not ran):
+            message = "pass needs a passed stage with ran above 0, and nothing failed"
+            yield f"tests {t['round']}", f"result: {message}"
     known = {a["id"] for a in item["acceptance"]}
     for c in (c for t in item["tests"] for c in t["checks"]):
         if c["ac"] and c["ac"] not in known:
@@ -337,10 +390,8 @@ def item_problems(item, run):
             needs += ["accepted"]
         for field in needs:
             if not c[field].strip():
-                yield (
-                    c["title"],
-                    f"{field}: is empty, and {c['tier'] if field == 'accepted' else c['status']} needs it",
-                )
+                by = c["tier"] if field == "accepted" else c["status"]
+                yield c["title"], f"{field}: is empty, and {by} needs it"
     if item["phase"] == "ready":
         for at, message in unfinished(item, run, deep):
             yield at, f"ready: {message}"
@@ -348,32 +399,47 @@ def item_problems(item, run):
 
 def unfinished(item, run, deep):
     """What still stands between an item and `ready`."""
-    # the last round with a check counts. One without an acceptance id is known by its title
-    last = {}
-    for t in item["tests"]:
-        names = {c["ac"] or c["title"]: [] for c in t["checks"]}
-        for c in t["checks"]:
-            names[c["ac"] or c["title"]].append(c)
-        last |= names
+    sha = item["commits"][-1]["sha"] if item["commits"] else ""
+
+    def current(entry):
+        return entry["commit"] == sha and rank(entry["level"]) >= rank(item["level"])
+
+    tests = item["tests"]
+    checks = tests[-1]["checks"] if tests else []
     if not item["acceptance"]:
         yield "", "no acceptance check"
     for a in item["acceptance"]:
-        if a["id"] not in last:
-            yield a["id"], "no check ran"
-    for name, c in ((name, c) for name, checks in last.items() for c in checks):
-        if c["status"] == "failed":
-            yield name, "the last check failed"
-        elif (
-            c["status"] == "not_verified"
-            and not c["accepted"]
-            and (c["ac"] or c["tier"] == "MUST")
+        if a["id"] not in [c["ac"] for c in checks]:
+            yield a["id"], "no check in the last test round"
+    # a dict, so a check of several rounds is named once
+    before = {(c["ac"], c["title"]): 0 for t in tests for c in t["checks"]}
+    for ac, title in before:
+        if (ac, title) not in [(c["ac"], c["title"]) for c in checks]:
+            yield title, "a check of an earlier test round is missing in the last one"
+    for c in checks:
+        gap = c["status"] == "not_verified" and (c["ac"] or c["tier"] == "MUST")
+        if (gap or c["status"] == "failed") and not c["accepted"]:
+            yield (
+                c["ac"] or c["title"],
+                f"{c['status']}, and the user did not accept it",
+            )
+    if tests and not current(tests[-1]):
+        yield "", "the last test round is older than the last commit or level"
+    if tests and tests[-1]["result"] != "pass" and not tests[-1]["accepted"]:
+        yield "", f"the last test round is `{tests[-1]['result']}`, and not accepted"
+    ran = [t for t in tests if t["result"] != "not run"]
+    if ran and ran[-1]["result"] == "fail" and not ran[-1]["accepted"]:
+        yield "", "a failed test round needs a pass, or a fail that the user accepts"
+    if "review" in run["flow"]:
+        reviews = item["reviews"]
+        if not reviews or reviews[-1]["result"] != "done" or not current(reviews[-1]):
+            yield "", "no finished review of the last commit at this level"
+        if not any(
+            (r["scope"], r["result"]) == ("item", "done")
+            and rank(r["level"]) >= rank(item["level"])
+            for r in reviews
         ):
-            yield name, "not verified, and the user did not accept it"
-    test, review = (
-        item[k][-1] if item[k] else {"result": ""} for k in ("tests", "reviews")
-    )
-    if test["result"] == "fail" and not test["accepted"]:
-        yield "", "the last test round failed, and the user did not accept it"
+            yield "", "no finished review of the whole item at this level"
     for f in numbered(item)["F"]:
         if f["action"] == "open":
             yield f["id"], "the finding is open"
@@ -382,13 +448,10 @@ def unfinished(item, run, deep):
             yield q["id"], "the question is open"
     if item["blocked_on"]:
         yield "", "blocked_on is set"
-    if "review" in run["flow"] and review["result"] != "done":
-        yield "", "the last review is not done"
     if item["kind"] == "bug" and not item["base_proof"]["result"]:
         yield "", "a bug needs base_proof"
-    for field in ("approved_approach", "approved_result") if deep else ():
-        if not item[field]:
-            yield "", f"a deep item needs {field}"
+    if deep and not approves(run, item, "approved_result", "result"):
+        yield "", "a deep item needs approved_result, asked after the last result"
 
 
 def find(state, target):
@@ -421,6 +484,13 @@ def only(patch, spec):
             raise Refused(f"{key}: unknown field. Allowed: {', '.join(spec)}")
 
 
+def stamp(state, item, *kinds):
+    marks = item.get("stamp")
+    if not isinstance(marks, dict):
+        marks = empty(ITEM["stamp"])
+    item["stamp"] = marks | dict.fromkeys(kinds, len(dicts(state.get("questions"))))
+
+
 def set_fields(state, target, patch):
     entry, spec = find(state, target)
     only(patch, spec)
@@ -429,22 +499,50 @@ def set_fields(state, target, patch):
             raise Refused(f"{key}: cannot be changed")
         if isinstance(spec[key], list) and isinstance(spec[key][0], dict):
             raise Refused(f"{key}: takes `{'ask' if key == 'questions' else 'append'}`")
-    if spec is ITEM:
-        if "now" in patch and "agent" not in patch:
-            raise Refused("now: set agent in the same call")
-        old, new = entry.get("level"), patch.get("level")
-        if old in LEVELS and new in LEVELS and old != new:
-            if "level_why" not in patch:
-                raise Refused("level: set level_why in the same call")
-            lower = LEVELS.index(new) < LEVELS.index(old)
-            if lower and patch.get("level_by") in (None, "", entry.get("level_by")):
-                raise Refused(
-                    "level: only the user lowers it. Set level_by to the id of a new answer"
-                )
+    before = dict(entry)
     for key, value in patch.items():
         value = fill(spec[key], value)
         print(f"{key}: {show(entry.get(key))} -> {show(value)}")
         entry[key] = value
+    if spec is not ITEM:
+        return
+    stamp(state, entry)
+    if "now" in patch and "agent" not in patch:
+        raise Refused("now: set agent in the same call")
+    old, new = before.get("level"), entry.get("level")
+    lower = rank(new) < rank(old) and new in LEVELS
+    needs = {"level_by": "level"} if lower or patch.get("level_by") else {}
+    if old in LEVELS and old != new and "level_why" not in patch:
+        raise Refused("level: set level_why in the same call")
+    if patch.get("design"):
+        stamp(state, entry, "approach")
+    for kind in ("approach", "result"):
+        if patch.get(f"approved_{kind}"):
+            needs[f"approved_{kind}"] = kind
+    for field, kind in needs.items():
+        if not approves(state, entry, field, kind):
+            raise Refused(
+                f"{field}: needs an answered question with approves={kind} and "
+                f'items=["{entry["id"]}"], asked after the last {kind} was recorded'
+            )
+    if "level" in patch:
+        stamp(state, entry, "level")
+    if "phase" in patch:
+        in_order(state, entry, before.get("phase"))
+
+
+def in_order(state, item, start):
+    """Refuse a step over a phase that is not in `skipped`."""
+    steps = [*plain(state.get("flow")), "ready"]
+    if start not in steps or item.get("phase") not in steps:
+        return
+    between = steps[steps.index(start) + 1 : steps.index(item["phase"])]
+    missing = [p for p in between if p not in plain(item.get("skipped"))]
+    if missing:
+        raise Refused(
+            f"phase: {', '.join(missing)} comes before {item['phase']}. "
+            "Go through it, or add it to skipped"
+        )
 
 
 def append(state, target, patch):
@@ -457,27 +555,46 @@ def append(state, target, patch):
         if not isinstance(value, list) or not isinstance(entry.get(key, []), list):
             raise Refused(f"{key}: needs a list")
     new = {k: fill(lists[k], v) for k, v in patch.items()}
-    for old, added in [(entry, new)] + [({}, i) for i in dicts(new.get("items"))]:
+    items = dicts(new.get("items"))
+    for old, added in [(entry, new)] + [({}, i) for i in items]:
         for prefix, entries in numbered(added).items():
             give_ids(prefix, numbered(old)[prefix], entries)
     for key, value in new.items():
         entry[key] = entry.get(key, []) + value
         print(f"{key}: {len(value)} added, {len(entry[key])} in total")
-    if new.get("commits") and entry.get("approved_result"):
-        entry["approved_result"] = ""
-        print(
-            "approved_result: cleared, the user has not seen these commits. Ask again"
-        )
-    if "reviews" in new:
-        causes = [
-            any(
-                f.get("cause") == "fix" and f.get("action") != "skipped"
-                for f in dicts(r.get("findings"))
-            )
-            for r in dicts(entry["reviews"])
+    for item in items:
+        stamp(state, item, *ITEM["stamp"])
+        mark_results(item, item)
+        in_order(state, item, (plain(state.get("flow")) or [""])[0])
+    if spec is ITEM:
+        if new.keys() & {"acceptance", "commits", "reviews", "tests"}:
+            stamp(state, entry, "result")
+        mark_results(entry, new)
+    if "reviews" in new and fix_cycle(entry):
+        print("STOP: two fix passes each added a problem")
+
+
+def mark_results(item, new):
+    """Tie each new review and test to what it was made for."""
+    commits = dicts(item.get("commits"))
+    for e in dicts(new.get("reviews")) + dicts(new.get("tests")):
+        e["commit"] = e["commit"] or (commits[-1].get("sha") if commits else "")
+        e["level"] = item.get("level", "")
+
+
+def fix_cycle(item):
+    """A rerun looks at the same commit, so it is not another pass."""
+    passes, left = set(), False
+    for r in dicts(item["reviews"]):
+        actions = [
+            f.get("action")
+            for f in dicts(r.get("findings"))
+            if f.get("cause") == "fix" and f.get("action") != "skipped"
         ]
-        if sum(causes) > 1:
-            print("STOP: two fix passes each added a problem")
+        left = left or "open" in actions
+        if actions and r.get("result") == "done":
+            passes.add(str(r.get("commit")))
+    return left and len(passes) > 1
 
 
 def give_ids(prefix, old, new):
@@ -526,22 +643,45 @@ def now():
 def parse(data, name):
     try:
         # Windows PowerShell adds a byte order mark in a pipe
-        return json.loads(data.decode("utf-8-sig"))
+        value = json.loads(data.decode("utf-8-sig"))
+        # half of a surrogate pair passes as JSON, and no file can hold it
+        json.dumps(value, ensure_ascii=False).encode()
+        return value
     except ValueError as e:
         raise Refused(f"{name} is not JSON in UTF-8: {e}") from e
+
+
+@contextlib.contextmanager
+def locked(path):
+    """One writer at a time. The system drops the lock of a dead process, so none is stale."""
+    with open(path.with_name(path.name + ".lock"), "ab") as f:
+        for _ in range(400):
+            try:
+                if os.name == "nt":
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                time.sleep(0.05)
+        else:
+            raise Refused("another call holds the record. Try again")
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def save(path, state, before):
     state["updated"] = now()
     text = json.dumps(state, indent=1, ensure_ascii=False)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
-        tmp.write_bytes(text.encode("utf-8", "backslashreplace"))
+        tmp.write_bytes(text.encode())
         for _ in range(20):
             if (path.read_bytes() if path.exists() else None) != before:
-                raise Refused(
-                    "the record changed while this ran. Read it and try again"
-                )
+                raise Refused("another program changed the record. Read it, try again")
             try:
                 os.replace(tmp, path)
                 return
@@ -556,61 +696,81 @@ def check(state):
     groups = {}
     for where, message in problems(state):
         groups.setdefault(message, []).append(where or "run")
+    lines = []
     for message, places in groups.items():
         more = ", ..." if len(places) > 3 else ""
-        print(f"{len(places)}x {message} ({', '.join(places[:3])}{more})")
-    print(f"{len(groups)} kinds of problems" if groups else "ok")
-    return 1 if groups else 0
+        lines.append(f"{len(places)}x {message} ({', '.join(places[:3])}{more})")
+    lines.append(f"{len(groups)} kinds of problems" if groups else "ok")
+    return (1 if groups else 0), "\n".join(lines)
+
+
+def start(patch, path):
+    only(patch, INIT)
+    for key in INIT:
+        if not patch.get(key):
+            raise Refused(f"{key}: is missing")
+    repo = Path(str(patch["repo"])).expanduser()
+    if not repo.is_absolute() or not repo.is_dir():
+        raise Refused(
+            "repo: needs the absolute path of a folder. On Windows write D:/x, not /d/x"
+        )
+    state = fill(RUN, patch)
+    state["repo"] = repo.as_posix()
+    state["run"] = path.absolute().parent.name
+    state["session"] = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    state["skill"] = Path(__file__).resolve().parents[1].as_posix()
+    return state
+
+
+def change(command, state, target, patch):
+    """Change the state in place. Returns what to print."""
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        if command == "ask":
+            ask(state, patch)
+        else:
+            calls = {"set": set_fields, "append": append, "answer": answer}
+            calls[command](state, target, patch)
+    return said.getvalue().rstrip()
+
+
+def refuse_new(command, old, state):
+    """An old record keeps the problems it had, so it can still be edited."""
+    new = Counter(problems(state)) - (Counter(problems(old)) if old else Counter())
+    if not new:
+        return
+    lines = [f"{where or 'run'}: {message}" for where, message in new]
+    if command != "set" and any(m.startswith("ready:") for _, m in new):
+        lines.append("A ready item takes no new work: set its phase back first")
+    raise Refused("\n".join(lines))
 
 
 def run(command, folder, target, source):
-    path = Path(folder) / "state.json"
-    before = path.read_bytes() if path.exists() else None
-    if command == "init":
-        if before is not None:
-            raise Refused(f"{path} exists")
-        old = None
-    elif before is None:
+    """Exit code and what to print."""
+    path = Path(folder).expanduser() / "state.json"
+    if command != "init" and not path.exists():
         raise Refused(f"no {path}. Start with `init`")
-    else:
-        old = parse(before, path.name)
     if command == "check":
-        return check(old)
-    if old is not None and not isinstance(old, dict):
-        raise Refused(f"{path.name} does not hold an object")
+        return check(parse(path.read_bytes(), path.name))
     data = Path(source).read_bytes() if source else sys.stdin.buffer.read()
     patch = parse(data, source or "stdin")
-    said = io.StringIO()
-
     if command == "init":
-        only(patch, INIT)
-        for key in INIT:
-            if not patch.get(key):
-                raise Refused(f"{key}: is missing")
-        if not Path(str(patch["repo"])).is_dir():
-            raise Refused("repo: needs the path of the checkout, for a later session")
-        state = fill(RUN, patch)
-        state["run"] = path.absolute().parent.name
-        state["session"] = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    else:
-        state = copy.deepcopy(old)
-        # printed after the write, so a refused call never shows a change
-        with contextlib.redirect_stdout(said):
-            if command == "ask":
-                ask(state, patch)
-            else:
-                {"set": set_fields, "append": append, "answer": answer}[command](
-                    state, target, patch
-                )
-    # an old record keeps the problems it had, so it can still be edited
-    known = Counter(problems(old)) if old else Counter()
-    new = Counter(problems(state)) - known
-    if new:
-        raise Refused("\n".join(f"{w or 'run'}: {m}" for w, m in new))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    save(path, state, before)
-    print((said.getvalue() or str(path)).rstrip())
-    return 0
+        state, said = start(patch, path), str(path)
+        refuse_new(command, None, state)
+        path.parent.mkdir(parents=True, exist_ok=True)
+    with locked(path):
+        before = path.read_bytes() if path.exists() else None
+        if command != "init":
+            old = parse(before, path.name)
+            if not isinstance(old, dict):
+                raise Refused(f"{path.name} does not hold an object")
+            state = copy.deepcopy(old)
+            said = change(command, state, target, patch)
+            refuse_new(command, old, state)
+        elif before is not None:
+            raise Refused(f"{path} exists")
+        save(path, state, before)
+    return 0, said
 
 
 def main(argv):
@@ -626,10 +786,13 @@ def main(argv):
     folder, *rest = rest
     target = rest.pop(0) if targets else ""
     try:
-        return run(command, folder, target, rest[0] if rest else None)
+        code, said = run(command, folder, target, rest[0] if rest else None)
     except (Refused, OSError) as e:
         print(f"REFUSED, nothing written.\n{e}", file=sys.stderr)
         return 1
+    # outside the try: a failed print is not a refused write
+    print(said)
+    return code
 
 
 if __name__ == "__main__":

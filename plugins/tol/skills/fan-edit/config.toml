@@ -1,0 +1,57 @@
+# tol:fan-edit shipped defaults. Override in ~/.agents/config/tol/fan-edit.toml (user)
+# or <project>/.agents/config/tol/fan-edit.toml (one film). See conventions/composable.md.
+
+# tables under these keys accept new entries (a new way to change a picture, or a new check)
+extensible = ["methods", "checks"]
+
+# who approves before the next step. ask: wait for the operator. auto: go on
+approve_shots = "ask"
+approve_samples = "ask"
+approve_final = "ask"
+
+# input: the film's contact sheets and what to look for, in the operator's words.
+# done-when: every shot in the range was looked at. output: shot numbers and exact frame ranges.
+[find]
+instructions = "read the contact sheets yourself, then check every edge on the plan sheets. Look for reflections, background figures and flashes of a few frames"
+
+# each method changes the picture in one approved range.
+# input: the edit's name, range and the operator's wish. done-when: a preview exists and shows no leak.
+# output: the [[edit]] entry in edit.toml and the preview's path.
+[methods.blur]
+instructions = "op = blur, on the whole picture, a box, or a tracked mask"
+
+[methods.black]
+instructions = "op = fill, a black or colored area: whole picture, box, or tracked mask"
+
+[methods.silent-film]
+instructions = "op = card, a black screen with one short, neutral sentence per moment. Sound and burned-in subtitles stay"
+
+[methods.replace]
+instructions = "op = replace, new content inside a tracked mask: clothes, an object, a character. Follow references/replace.md"
+
+[methods.remove]
+instructions = "op = remove, the whole scene goes, with its sound, subtitles and chapters. Look on frame sheets for a wipe or dissolve at both ends and cut before it starts. If the film used one there, use the same kind as transition. The operator must listen to the preview"
+
+# how generated pictures are computed. input: the replace edits. output: frames in gen/<edit>/out
+[compute]
+skill = "tol:render-farm"
+
+# how the operator grades the results. input: one preview per edit. done-when: every edit has a grade.
+# output: per edit keep, redo or another method, with a note
+[feedback]
+skill = "tol:pretty-html"
+instructions = "one page with one looping clip per edit, not one long film. A switch between film and result on the same frame, slow motion, single steps, buttons for the grade, a note field that can add the frame number, and an export. Show failed edits too. A new version clears the old grade and shows it next to the version buttons"
+
+# run on the finished film. input: film and output file. done-when: it ran. output: pass or fail, with evidence
+[checks.file]
+instructions = "run verify. It must print only PASS"
+
+# reviewers find faults. Whether it looks good is the operator's decision, see feedback
+[checks.review]
+instructions = "for replaced shots, run review and give the folder to a new subagent that did not make them. It opens every sheet and names, with frame numbers: skin or old costume that still shows, parts of the body or props that are cut, a garment that differs from the approved picture (shape, folds, belt, color), coverage that jumps between two frames, flicker, and one fix per fault. Put one known bad result among them, with a small fault. A new version must also be checked for the old faults"
+
+[checks.consistency]
+instructions = "when one costume or object is in many shots, after all shots are approved and before the finished film: one new subagent per topic (color, each part of the outfit, uncovered skin, hair and props, steadiness between frames) looks at every frame of all approved shots together. Give them the rules, not your own suspicions. Check each finding yourself, merge the doubles, and show the operator one page with a clip per finding next to a shot that has it right, with fix or leave"
+
+[checks.eyes]
+instructions = "look at previews of every replaced shot at full size, and at the first and last frame of every edit"

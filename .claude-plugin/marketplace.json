@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "tol",
-      "description": "Composable skills for orchestrating, reviewing and testing work, plus HTML reports, session watching, YouTube transcripts and one-page video summaries, usage-capped loops, model routing, Claude Docs artifacts, Unity CLI, discrete commits, a render farm across PCs, plus a few dev commands.",
+      "description": "Composable skills for orchestrating, reviewing and testing work, plus HTML reports, session watching, YouTube transcripts and one-page video summaries, usage-capped loops, model routing, Claude Docs artifacts, Unity CLI, discrete commits, fan edits of films, a render farm across PCs, plus a few dev commands.",
       "source": "./plugins/tol",
       "category": "productivity"
     }

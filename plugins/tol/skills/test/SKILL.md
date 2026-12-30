@@ -40,8 +40,7 @@ If the block above is missing (another agent, or the command did not run), read
      times first, because it may differ from itself.
    - **Precondition:** the state the check needs, and one command that proves the state exists. When
      it is missing, create it, or mark the check `not_verified`, never `failed`.
-3. **Stages.** Run each stage in `order` that is still in the effective config, with the checks
-   it can answer.
+3. **Stages.** Run each stage in `order` that is still in the config, with the checks it can answer.
    - Run it inline, unless it is bound to a skill: then invoke that skill with the
      target, its checks and the stage's instructions.
    - Before `smoke` and `e2e`, show that the build under test is newer than the last

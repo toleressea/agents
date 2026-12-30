@@ -93,8 +93,17 @@ badly in the run that a config change would prevent.
 
 ## After an interruption
 
-`state.json` is the record, not the conversation. Read it first, compare it with `git log`,
-and check whether each agent marked in `now` still runs before you dispatch again.
+`state.json` is the record, not the conversation. Read it and compare it with `git log`.
+
+1. After a context compaction, read `${CLAUDE_SKILL_DIR}/SKILL.md` again when this text is
+   gone. A summary drops the rules and what the user already allowed.
+2. Contact each `agent` marked in `now` before you start a replacement, then check its result
+   file and its commits. Two agents on the same item damage each other's work.
+3. Record and apply the answers that arrived in the meantime before any new work.
+4. In a headless run, start every agent in the foreground, because the process can end while
+   background agents run.
+5. Read the output of a new wait loop once, soon after it starts. A loop with an error looks
+   the same as one that waits.
 
 ## The record
 

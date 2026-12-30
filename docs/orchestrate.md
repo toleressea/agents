@@ -75,4 +75,44 @@ instructions = "one line per change users can see"
 The repo file can add a phase, a gate or a stop, and replace what a phase does. Only you can
 remove one, in your own file or for one run. [How the config works](config.md) explains the layers.
 
+## Optional phases: PR, and checks after release
+
+A run stops at local commits. Both phases below are off until you add them.
+
+### Open a PR
+
+```toml
+# .agents/config/tol/orchestrate.toml
+order = ["requirements", "design", "implement", "review", "test", "pr"]
+
+[phases.pr]
+instructions = """
+Adding this phase is the user's permission to push the run's branch and open its pull request (PR),
+which the agent brief and the last step of a run otherwise forbid. Never merge.
+Push, then open the PR, or update it when it exists. Give its body a `Decisions` section with two
+lists: `Made with the user`, and `Made without the user (please check)`.
+Wait for CI. Call a failed check already broken only when it also fails on the base branch.
+"""
+```
+
+### Check after release
+
+This phase is not in `order`, so no run reaches it by itself. You start it, after the release,
+as a run of its own:
+
+```
+/tol:orchestrate order=requirements,after-release check the release of <what you merged>
+```
+
+```toml
+# .agents/config/tol/orchestrate.toml
+[phases.after-release]
+instructions = """
+First prove which commit is running, and stop when you cannot. Run again the earlier checks that
+only read. Compare error rate and latency over equal times before and after the release.
+Get a separate approval for each action on production. Call a failure already broken only when
+the same check fails on the commit before the change. Change no code.
+"""
+```
+
 🤖 Generated with stochastic optimism by clankers 🤖

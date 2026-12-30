@@ -1,3 +1,4 @@
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -245,6 +246,35 @@ instructions = "drive the site"
         out = render(*self.resolved(user="protected = []"))
         self.assertNotIn("\nprotected", out)
         self.assertNotIn("\nprotected", render(*self.resolved()))
+
+
+class DocsExamplesTest(unittest.TestCase):
+    PLUGIN = Path(__file__).resolve().parents[1]
+
+    def test_each_documented_block_loads_and_nothing_is_on_by_default(self):
+        doc = self.PLUGIN.parents[1] / "docs" / "orchestrate.md"
+        blocks = re.findall(
+            r"```toml\n(.*?)```", doc.read_text(encoding="utf-8"), re.DOTALL
+        )
+        self.assertTrue(blocks)
+        for block in blocks:
+            skill = re.search(r"config/tol/([\w-]+)\.toml", block)[1]
+            with self.subTest(block=block), tempfile.TemporaryDirectory() as d:
+                path = Path(d, ".agents", "config", "tol", f"{skill}.toml")
+                path.parent.mkdir(parents=True)
+                path.write_text(block, encoding="utf-8")
+                errors = resolve(
+                    "tol", skill, self.PLUGIN / "skills" / skill, d, home=Path(d, "no")
+                )[3]
+                self.assertEqual(errors, [])
+        shipped = resolve(
+            "tol", "orchestrate", self.PLUGIN / "skills" / "orchestrate", "no", "no"
+        )[0]
+        self.assertFalse(
+            {"pr", "after-release"} & {*shipped["order"], *shipped["phases"]}
+        )
+        review = resolve("tol", "review", self.PLUGIN / "skills" / "review", "no", "no")
+        self.assertNotIn("owner", review[0]["lenses"])
 
 
 if __name__ == "__main__":

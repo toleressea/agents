@@ -2,7 +2,10 @@
 # or <repo>/.agents/config/tol/orchestrate.toml (repo). See conventions/composable.md.
 
 # tables under these keys accept new entries (a repo can add a `docs` or `deploy` phase)
-extensible = ["phases"]
+extensible = ["phases", "stops"]
+
+# a repo can add to these and replace a binding, not remove or change them
+protected = ["gates", "order", "stops", "phases"]
 
 # phases run in this order for each item. A repo that adds a phase lists it here.
 order = ["requirements", "design", "implement", "review", "test"]

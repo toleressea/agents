@@ -4,6 +4,9 @@
 # tables under these keys accept new entries (a repo can add its own lens)
 extensible = ["lenses"]
 
+# a repo can replace this lens's binding, not turn it off
+protected = ["lenses.correctness"]
+
 # true: one subagent per lens, run at once. false: lenses run in order, inline.
 parallel = true
 

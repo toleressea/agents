@@ -43,6 +43,23 @@ Each layer changes the one before it:
 Two parts skip the repo layer. The daily run of `lessons` ignores it, and `render-farm` takes its
 list of PCs only from your own file.
 
+## What a repo cannot lower
+
+A skill can list settings under `protected`. The repo file may add to them and replace a
+`skill`, `instructions` or `args` binding. It may not remove an entry, a phase, a lens or a stop,
+change a value, reorder a list or leave a slot empty. The run stops with a `CONFIG ERROR`. Your
+own file and `key=value` can change all of them.
+
+| Skill | Protected in the repo file |
+|:---|:---|
+| `orchestrate` | `gates`, `order`, `stops`, `phases` |
+| `review` | `lenses.correctness` |
+| `lessons` | `repo`, `label`, `confirm` |
+| `render-farm` | `approve_long_runs`, `long_run_minutes` |
+
+The check does not judge the wording of a replacement. A repo can bind a phase to instructions
+that do very little, so read the printed config of a repo you do not trust.
+
 ## Check your settings
 
 `/tol:orchestrate dry-run` prints every setting and the layer it came from. It works for every

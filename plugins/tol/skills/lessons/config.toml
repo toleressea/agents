@@ -2,6 +2,9 @@
 # or <repo>/.agents/config/tol/lessons.toml (repo). See conventions/composable.md.
 # The daily run reads the shipped and user layers only.
 
+# issues are public, so a repo cannot change where they go or whether you are asked
+protected = ["repo", "label", "confirm"]
+
 # the GitHub repo that holds the skills and their lesson issues
 repo = "toleressea/agents"
 label = "lesson"

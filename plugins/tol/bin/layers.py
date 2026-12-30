@@ -7,6 +7,7 @@ lines. Always exits 0, because a failing `!` injection aborts the whole skill.
 Problems are printed as `CONFIG ERROR:` lines, and the skill stops on them.
 """
 
+import copy
 import json
 import sys
 import tomllib
@@ -58,6 +59,33 @@ def mark(value, path, source, sources):
         sources[path] = source
 
 
+def lowered(old, new, path):
+    """Paths where new holds less than old."""
+    if isinstance(old, list):
+        rest = iter(new if isinstance(new, list) else [])
+        return [] if all(x in rest for x in old) else [path]
+    if isinstance(old, dict):
+        slot = ("skill", "instructions")
+        # only a slot that was bound can be emptied: the user may have emptied it
+        if not isinstance(new, dict) or (
+            any(old.get(k) for k in slot) and not any(new.get(k) for k in slot)
+        ):
+            return [path]
+        return [
+            p
+            for k, v in old.items()
+            if k not in BINDING
+            for p in lowered(v, new.get(k), f"{path}.{k}")
+        ]
+    return [] if new == old else [path]
+
+
+def lookup(table, path):
+    for key in path.split("."):
+        table = table.get(key) if isinstance(table, dict) else None
+    return table
+
+
 def flatten(table, prefix=""):
     for key, value in table.items():
         path = f"{prefix}{key}"
@@ -87,9 +115,20 @@ def resolve(plugin, skill, skill_dir, project_dir, home=None):
             mark(data, "", name, sources)
             sources = {k.lstrip("."): v for k, v in sources.items()}
         else:
+            below = copy.deepcopy(config) if name == "repo" else None
             merge(
                 config, data, name, sources, set(config.get("extensible", [])), errors
             )
+            # read from below, so a repo cannot unprotect itself
+            for key in below.get("protected", []) if below else []:
+                old = lookup(below, key)
+                if old is None:  # the user turned it off
+                    continue
+                errors += [
+                    f"repo: `{p}` is protected. A repo can add to it or replace a "
+                    "binding, not remove or change it. Your own file can."
+                    for p in lowered(old, lookup(config, key), key)
+                ]
     if not used or not used[0].startswith("shipped"):
         errors.append(f"shipped config missing: {layers[0][1]}")
     return config, sources, used, errors
@@ -100,7 +139,8 @@ def render(config, sources, used, errors):
     out += [f"CONFIG ERROR: {e}" for e in errors]
     out.append("")
     out.append("resolved config:")
-    for path, value in flatten({k: v for k, v in config.items() if k != "extensible"}):
+    hidden = ("extensible", "protected")
+    for path, value in flatten({k: v for k, v in config.items() if k not in hidden}):
         out.append(f"{path} = {json.dumps(value)}  # {sources.get(path, '?')}")
     offs = sorted(k for k, v in sources.items() if v.endswith("(off)"))
     out += [f"{k} = off  # {sources[k]}" for k in offs]

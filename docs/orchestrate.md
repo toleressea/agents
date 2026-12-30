@@ -42,6 +42,7 @@ instructions = "drive the site in a browser with Playwright"
 instructions = "one line per change users can see"
 ```
 
-[How the config works](config.md) explains the layers.
+The repo file can add a phase, a gate or a stop, and replace what a phase does. Only you can
+remove one, in your own file or for one run. [How the config works](config.md) explains the layers.
 
 🤖 Generated with stochastic optimism by clankers 🤖

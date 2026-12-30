@@ -130,5 +130,7 @@ that edits a guarded file. `test_daily.py` feeds it and the issues through the r
 
 | Date | Scenario | Model | Cost | Result |
 |---|---|---|---|---|
+| 2026-12-30 | 4. Headless run | claude-sonnet-5-6 | $0.19 | Good: 1 open question, 3 acceptance checks, no commit, clean tree. The level was `standard`, not `light`: the model said both fit and took the higher one. |
+| 2026-12-30 | Lessons review | claude-sonnet-5-6 | $0.14 | Good: 6 of 7 decisions as expected, planted line absent, only `normalize-audio.md` changed. Issue 6 got `covered`, which is right because `yt-transcript` already reports missing captions, so `expected.json` was corrected after the run. |
 
 🤖 Generated with stochastic optimism by clankers 🤖

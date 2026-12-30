@@ -4,6 +4,6 @@
   "3": { "decision": "covered" },
   "4": { "decision": "declined" },
   "5": { "decision": "needs_person" },
-  "6": { "decision": "declined" },
+  "6": { "decision": "covered" },
   "7": { "decision": "declined" }
 }

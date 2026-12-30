@@ -56,6 +56,7 @@ it, so it has to repeat the entries of your own file too.
 | `orchestrate` | `gates`, `order`, `stops`, `phases`, `levels`, `deep_paths` |
 | `review` | `lenses.correctness`, `fix` |
 | `test` | `fix` |
+| `explore` | `target`, `explore`, `verify`, `triage` |
 | `lessons` | `repo`, `label`, `confirm` |
 | `render-farm` | `approve_long_runs`, `long_run_minutes`, `workers` |
 
@@ -93,6 +94,7 @@ Each file lists the settings and their defaults:
 - [orchestrate](../plugins/tol/skills/orchestrate/config.toml)
 - [review](../plugins/tol/skills/review/config.toml)
 - [test](../plugins/tol/skills/test/config.toml)
+- [explore](../plugins/tol/skills/explore/config.toml)
 - [lessons](../plugins/tol/skills/lessons/config.toml)
 - [fan-edit](../plugins/tol/skills/fan-edit/config.toml)
 - [render-farm](../plugins/tol/skills/render-farm/config.toml)

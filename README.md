@@ -28,6 +28,7 @@ lists what each one takes and needs. Those marked *configurable* read your confi
 | [orchestrate](plugins/tol/skills/orchestrate/SKILL.md) | Takes an idea to reviewed, tested commits. You settle the scope once, and approve items that are hard to undo twice more. *Configurable.* [Guide](docs/orchestrate.md) |
 | [review](plugins/tol/skills/review/SKILL.md) | Reviews a change through several lenses, such as security and tests, and verifies each finding. *Configurable.* |
 | [test](plugins/tol/skills/test/SKILL.md) | Tests a change in stages: static, unit, integration, smoke, e2e (end to end). *Configurable.* |
+| [explore](plugins/tol/skills/explore/SKILL.md) | Looks for bugs that nobody asked about, in a product that runs on your machine. A second agent reproduces each one. *Configurable.* |
 | [commit](plugins/tol/skills/commit/SKILL.md) | Makes one commit per discrete change. |
 | [temp-log-add](plugins/tol/commands/temp-log-add.md) | Adds temporary debug logs, all tagged with one marker. |
 | [temp-log-remove](plugins/tol/commands/temp-log-remove.md) | Removes every log with that marker. |

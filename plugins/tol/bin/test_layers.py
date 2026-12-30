@@ -233,6 +233,16 @@ instructions = "drive the site"
         self.assert_refused('repo = "x/y"', "repo", skill="lessons")
         self.assert_refused('label = "x"', "label", skill="lessons")
 
+    def test_explore_slots_can_be_replaced_not_turned_off(self):
+        config, _, _, errors = self.resolved("explore")
+        self.assertEqual(errors, [])
+        slots = ["target", "explore", "verify", "triage"]
+        self.assertEqual([k for k in config if k != "protected"], slots)
+        for slot in slots:
+            self.assert_refused(f'{slot} = "off"', slot, skill="explore")
+        bound = '[verify]\nskill = "x:y"\ninstructions = ""'
+        self.assertEqual(self.errors("explore", repo=bound), [])
+
     def test_what_the_user_turned_off_is_skipped(self):
         self.assertEqual(self.errors(user='stops = "off"', repo="rounds = 3"), [])
         off = '[lenses]\ncorrectness = "off"'

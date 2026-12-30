@@ -25,13 +25,14 @@ If the block above is missing (another agent, or the command did not run), read
    the stage that reproduces it must fail before a fix and pass after.
 2. **Checks.** Write them before you run anything, one per thing that must be true. A feature
    with several entry points gets one check for each. Input and error handling gets one for
-   each class of input. Each check has:
+   each class of input. When the caller gives acceptance checks with ids (`AC1`), each id gets
+   its own check with that one id in the title. Each check has:
    - **Oracle:** the independent source of the expected value: what the user sees, the stored
      record, a spec, or the same request against the old code. Never the change's description,
      its code or its own output. When results differ from the old code, run the old code
      several times first, because it may differ from itself.
    - **Precondition:** the state the check needs, and one command that proves the state exists.
-     When it is missing, create it, or mark the check `not verified`, never `failed`.
+     When it is missing, create it, or mark the check `not_verified`, never `failed`.
 3. **Stages.** Run each stage in `order` that is still in the effective config, with the checks
    it can answer.
    - Run it inline, unless it is bound to a skill: then invoke that skill with the
@@ -48,12 +49,20 @@ If the block above is missing (another agent, or the command did not run), read
      feature. A mocked response proves rendering only. Open each screenshot before you cite it.
    - A probe script prints every error it catches: an empty result can hide one.
    - `fail_fast = true`: stop at the first `fail`.
-4. **Fix.** `off`: skip. `ask`: offer fixes for the failures and wait.
+4. **Status.** Each check ends as `verified`, `failed` or `not_verified`. A check that nobody
+   observed, also because `fail_fast` stopped the run, is `not_verified` with a reason and a tier:
+   - `MUST`: an acceptance check, or a changed code path.
+   - `SHOULD`: regression risk next to the change, such as other callers.
+   - `COULD`: a low-risk extra.
+   - `WONT`: left out on purpose. Name the user's answer that accepted it, else use another tier.
+5. **Fix.** `off`: skip. `ask`: offer fixes for the failures and wait.
    `apply`: fix, rerun the failed stage and every stage before it, up to `rounds` times.
-5. **Report.** A table: stage, result, command or method, evidence. A second table: check,
-   oracle, precondition, result, evidence. Then one line:
+6. **Report.** Gaps first: each `not_verified` check with its tier and reason, `MUST` at the top,
+   or `gaps: none`. Then a table: check, oracle, precondition, status, evidence. Then a table:
+   stage, result, command or method, evidence. Then one line:
    `tests: fail` with the first failure when a stage or check failed, `tests: not run` when no stage
    ran any test (also when `static` passed, and the table still shows that), else `tests: pass`.
+   Add the number of open `MUST` gaps to that line when there are any.
 
 ## Lessons
 

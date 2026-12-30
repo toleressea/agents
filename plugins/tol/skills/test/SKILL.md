@@ -22,7 +22,13 @@ If the block above is missing (another agent, or the command did not run), read
 
 1. **Target.** What to test: the arguments, else the uncommitted changes plus
    commits not on the default branch. For a bug, the target is a reproduction:
-   the stage that reproduces it must fail before a fix and pass after.
+   the stage that reproduces it must fail before a fix and pass after. When the fix exists,
+   prove the first half with the new or changed test files, from the folder the tests run in:
+   `python3 "${CLAUDE_SKILL_DIR}/scripts/fails_on_base.py" <commit before the fix> <test file>... -- <test command>`.
+   It uses a temporary worktree, so never switch the checkout to the old commit.
+   Exit code 0: they fail there. 1: they pass there, so they do not prove the fix, and the
+   bug's check is `failed`. 2: could not run. Read the output: an import error is not the bug.
+   When no test can fail there, for example for a config fix, record the reason.
 2. **Checks.** Write them before you run anything, one per thing that must be true. A feature
    with several entry points gets one check for each. Input and error handling gets one for
    each class of input. When the caller gives acceptance checks with ids (`AC1`), each id gets

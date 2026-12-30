@@ -16,7 +16,7 @@ In the tables, `<this>` is required and `[this]` is optional. Every composite sk
 |:---|:---|
 | `orchestrate <what you want>` | Nothing |
 | `review [free text]` | Nothing |
-| `test [what to test]` | Nothing |
+| `test [what to test]` | `git`, to prove that a bug's test fails without the fix |
 | `commit [all]` | Nothing |
 | `temp-log-add [marker]` | Nothing |
 | `temp-log-remove [marker]` | Nothing |

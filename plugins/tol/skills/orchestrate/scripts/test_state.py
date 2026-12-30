@@ -280,6 +280,11 @@ class StateTest(unittest.TestCase):
         self.ok("append", "export", value=again)
         self.ready()
 
+    def test_a_later_check_of_the_same_round_hides_no_failure(self):
+        self.start()
+        self.finish(checks=[CHECK | {"status": "failed", "title": "menu"}, CHECK])
+        self.ready("AC1: ready: the last check failed")
+
     def test_ready_with_gaps(self):
         self.start()
         self.finish(checks=[GAP | {"ac": "AC1", "tier": "COULD"}, GAP])

@@ -343,14 +343,19 @@ def item_problems(item, run):
 
 def unfinished(item, run, deep):
     """What still stands between an item and `ready`."""
-    # the last check counts, and one without an acceptance id is known by its title
-    last = {c["ac"] or c["title"]: c for t in item["tests"] for c in t["checks"]}
+    # the last round with a check counts. One without an acceptance id is known by its title
+    last = {}
+    for t in item["tests"]:
+        names = {c["ac"] or c["title"]: [] for c in t["checks"]}
+        for c in t["checks"]:
+            names[c["ac"] or c["title"]].append(c)
+        last |= names
     if not item["acceptance"]:
         yield "", "no acceptance check"
     for a in item["acceptance"]:
         if a["id"] not in last:
             yield a["id"], "no check ran"
-    for name, c in last.items():
+    for name, c in ((name, c) for name, checks in last.items() for c in checks):
         if c["status"] == "failed":
             yield name, "the last check failed"
         elif (

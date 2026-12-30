@@ -5,7 +5,7 @@
 extensible = ["phases", "stops"]
 
 # a repo can add to these and replace a binding, not remove or change them
-protected = ["gates", "order", "stops", "phases"]
+protected = ["gates", "order", "stops", "phases", "levels", "deep_paths"]
 
 # phases run in this order for each item. A repo that adds a phase lists it here.
 order = ["requirements", "design", "implement", "review", "test"]
@@ -23,6 +23,9 @@ design_dir = "docs/specs"
 # unless something under `stops` comes up. A repo can add "design".
 gates = ["requirements"]
 
+# glob patterns, relative to the repo root. An item that changes a match is deep.
+deep_paths = []
+
 # top-level keys above, tables below: in TOML a key after a [table] header belongs to it
 
 # how the user follows the run and answers questions. Bind a skill here for something else,
@@ -33,6 +36,12 @@ instructions = "talk in this session, one open question at a time, with mockups 
 # these stop one item and leave the others running.
 [stops]
 when = "possible data loss, a new third-party dependency, a deleted test, or work outside the agreed scope"
+
+# requirements proposes a level per item. Only the user lowers one. The text goes to that phase.
+[levels]
+light = { when = "text, layout, or a contained change that is easy to revert", review = "only the correctness lens", test = "the changed path" }
+standard = { when = "a normal change that can be reverted", review = "the configured lenses", test = "the changed path and the behavior next to it" }
+deep = { when = "data model, migration, auth, shared code, or hard to undo", review = "the configured lenses, plus the callers of the changed code, and how to undo the change", test = "the changed path, every caller, and the undo" }
 
 # every phase binds `skill`, `instructions`, or both (instructions then steer the skill).
 

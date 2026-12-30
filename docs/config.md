@@ -53,7 +53,7 @@ it, so it has to repeat the entries of your own file too.
 
 | Skill | Protected in the repo file |
 |:---|:---|
-| `orchestrate` | `gates`, `order`, `stops`, `phases` |
+| `orchestrate` | `gates`, `order`, `stops`, `phases`, `levels`, `deep_paths` |
 | `review` | `lenses.correctness`, `fix` |
 | `test` | `fix` |
 | `lessons` | `repo`, `label`, `confirm` |

@@ -16,10 +16,25 @@ and takes each one through its phases:
 ## When it asks you
 
 You settle the scope with it once. After your go it runs on its own, and stops only for
-possible data loss, a new dependency, a deleted test, or work outside the scope. To approve
-designs too, add one line to the config: `gates = ["requirements", "design"]`.
+possible data loss, a new dependency, a deleted test, or work outside the scope. Deep items are
+the exception, see below. To approve every design, add one line to the config:
+`gates = ["requirements", "design"]`.
 
 It never merges. You do.
+
+## Levels
+
+It proposes a level for each item, and your go on the scope covers the levels too. Agents can
+raise a level. Only you lower one.
+
+| Level | For | Review | Test |
+|:---|:---|:---|:---|
+| `light` | Text, layout, or a contained change that is easy to revert | The correctness lens | The changed path |
+| `standard` | A normal change that can be reverted | The configured lenses | The changed path and the behavior next to it |
+| `deep` | Data model, migration, auth, shared code, or hard to undo | The configured lenses, the callers, and the undo | The changed path, every caller, and the undo |
+
+A deep item asks you two more times: for the approach before any code, and for the result at the
+end. List paths that are always deep in the config: `deep_paths = ["migrations/**"]`.
 
 ## What it records
 

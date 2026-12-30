@@ -39,6 +39,10 @@ here, because this is the phase where they are present. `append` each item with 
 acceptance checks, one observable result per check. The script gives them ids (`AC1`). Then
 show the items and get their go. After that, own the run.
 
+Propose a `level` for each item from the `levels` table, with one line of reason and a number
+where possible, such as the callers of the changed functions. Judge what the change does with
+its feature flag on. When two levels fit, take the higher one. The go covers the levels too.
+
 In a headless run, save the state and end your turn with the open questions.
 
 ## 3. Run each item
@@ -56,6 +60,15 @@ Set up `workspace`, then take the item through the rest of `order`.
   summary. The design adds only what the prototype cannot show.
 - **A spec that replaces `design`:** before `implement`, have one agent check each statement
   the spec makes about existing code.
+- **Level:** pass its `review` and `test` text to those phases with the slot's instructions.
+  When the correctness lens is off, a light item gets the configured lenses. Raise the level
+  when the work shows a reason, or when a changed file matches `deep_paths`. A raised item
+  stops before its next code change and goes back to `design`.
+- **A deep item** needs two approvals through `ask`. After `design`: show the design, the main
+  option it rejects and how to undo the change (`approved_approach`). After the last test
+  round: show the evidence per acceptance check, the gaps and the open risks
+  (`approved_result`). An answer that is not a clear yes leaves the field empty. In a headless
+  run, end your turn with the open question.
 - **Gate:** after a phase listed in `gates`, show its output, `ask` and wait.
   Keep other items moving.
 - **Findings:** check each one against the code before you act on it, since reviewers are

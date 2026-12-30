@@ -177,6 +177,18 @@ instructions = "drive the site"
                 f'[phases.review]\nskill = {value}\ninstructions = ""', "phases.review"
             )
 
+    def test_levels_and_deep_paths(self):
+        self.assertEqual(self.errors(repo='deep_paths = ["db/**"]'), [])
+        self.assert_refused('[levels.light]\nreview = "none"', "levels.light.review")
+        self.assert_refused('levels = "off"', "levels")
+        self.assert_refused('[levels]\ndeep = "off"', "levels.deep")
+        user = 'deep_paths = ["auth/**"]'
+        got = self.errors(user=user, repo='deep_paths = ["db/**"]')
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("`deep_paths` is protected", got[0])
+        both = 'deep_paths = ["auth/**", "db/**"]'
+        self.assertEqual(self.errors(user=user, repo=both), [])
+
     def test_a_file_that_is_not_utf8_is_named(self):
         for layer in ("user", "repo"):
             got = self.resolved(**{layer: "# caf\u00e9".encode("latin-1")})

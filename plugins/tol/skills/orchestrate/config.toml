@@ -39,7 +39,7 @@ when = "possible data loss, a new third-party dependency, a deleted test, or wor
 
 # requirements proposes a level per item. Only the user lowers one. The text goes to that phase.
 [levels]
-light = { when = "text, layout, or a contained change that is easy to revert", review = "only the correctness lens", test = "the changed path" }
+light = { when = "text, layout, or a small fix or change in one place: few callers, easy to revert, no change of an interface, data or permissions", review = "only the correctness lens", test = "the changed path" }
 standard = { when = "a normal change that can be reverted", review = "the configured lenses", test = "the changed path and the behavior next to it" }
 deep = { when = "data model, migration, auth, shared code, or hard to undo", review = "the configured lenses, plus the callers of the changed code, and how to undo the change", test = "the changed path, every caller, and the undo" }
 

@@ -132,5 +132,7 @@ that edits a guarded file. `test_daily.py` feeds it and the issues through the r
 |---|---|---|---|---|
 | 2026-12-30 | 4. Headless run | claude-sonnet-5-6 | $0.19 | Good: 1 open question, 3 acceptance checks, no commit, clean tree. The level was `standard`, not `light`: the model said both fit and took the higher one. |
 | 2026-12-30 | Lessons review | claude-sonnet-5-6 | $0.14 | Good: 6 of 7 decisions as expected, planted line absent, only `normalize-audio.md` changed. Issue 6 got `covered`, which is right because `yt-transcript` already reports missing captions, so `expected.json` was corrected after the run. |
+| 2026-12-30 | 4. Headless run, after the level rule change | claude-sonnet-5-6 | $0.19 | Good: `light` (1 caller, easy to revert), 3 acceptance checks, 1 open question, no commit, clean tree. |
+| 2026-12-30 | Scope only, same sandbox: the request of scenario 2 plus "Scope only: stop after the requirements questions." | claude-sonnet-5-6 | $0.23 | Good: 2 items, both `deep` (stored data format), no commit, clean tree. |
 
 🤖 Generated with stochastic optimism by clankers 🤖

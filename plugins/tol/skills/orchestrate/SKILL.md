@@ -40,7 +40,10 @@ acceptance checks, one observable result per check. Then show the items, get the
 
 Propose a `level` for each item from the `levels` table, with one line of reason and a number
 where possible, such as the callers of the changed functions. Judge what the change does with
-its feature flag on. When two levels fit, take the higher one. The go covers the levels too.
+its feature flag on. Decide by impact, risk, callers and how hard it is to undo, not by the size
+of the text. Take the higher level only when one of these is unknown after a look at the callers,
+or is really higher, never because two descriptions fit. The level sets the effort of every
+phase, also how many agents and rounds run. The go covers the levels too.
 
 In a headless run, save the state and end your turn with the open questions.
 

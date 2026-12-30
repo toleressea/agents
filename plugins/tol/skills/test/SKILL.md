@@ -39,7 +39,7 @@ If the block above is missing (another agent, or the command did not run), read
    `apply`: fix, rerun the failed stage and every stage before it, up to `rounds` times.
 4. **Report.** A table: stage, result, command or method, evidence. Then one line:
    `tests: fail` with the first failure when a stage failed, `tests: not run` when no stage
-   executed anything, else `tests: pass`.
+   ran any test (also when `static` passed, and the table still shows that), else `tests: pass`.
 
 ## Lessons
 

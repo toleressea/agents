@@ -21,11 +21,17 @@ from daily import CLANKERS, STATE, load_config, sh
 FIELDS = ("repo", "label", "issue", "title", "body")
 APPROVE = "To approve, the user types: file"
 
+# atomic groups (?>) keep long input fast
 SECRET_KEY = (
-    r"[\w-]*(?:(?:password|passwd|passphrase|pwd|secret|api[_-]?key)[\w-]*"
-    r"|token(?!s)[\w-]*)"  # not "tokens": lessons often give token counts
+    r"(?>[\w-]*(?:password|passwd|passphrase|pwd|secret|(?:api|access|private)[_-]?key)"
+    r"[\w-]*)"
 )
-QUOTED = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
+QUOTED = r'\\+"[^"\n]*"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
+VALUE = rf"(?:{QUOTED}|(?:[^\s\"'`,;]|,(?=\S))+)"
+# "token" is also a word for a count or a parser, so its value must look random
+TOKEN_KEY = r"(?>[\w-]*token)(?![\w-])"
+TOKEN_VALUE = rf"(?:{QUOTED}|(?=\S{{8}})(?=\S{{0,80}}\d)(?=\S{{0,80}}[a-z]){VALUE})"
+OPEN = r"(?:\\*[\"'`])?"  # a quote, also escaped inside a JSON string
 CONNECTION_KEY = (
     r"(?:server|data source|host|endpoint|defaultendpointsprotocol|accountname"
     r"|accountkey|sharedaccesskey(?:name)?|database|initial catalog|user id|uid"
@@ -42,8 +48,9 @@ def own_home(home):
     if len(parts) < 2:  # "/root" alone would match ordinary text
         return []
     names = r"[\\/-]+".join(re.sub(r"[^A-Za-z0-9]", ".", p) for p in parts)
-    drive = r"(?:(?<![A-Za-z])[A-Za-z]:?|/mnt/[a-z]|/[a-z])?"
-    return [("home folder", rf"(?<![\w.]){drive}[\\/-]+{names}(?![A-Za-z0-9])", "~")]
+    start = r"(?:(?<![A-Za-z])[A-Za-z]:?|(?<![\w.])(?:/mnt)?/[a-z]|(?<![\w.\\/-]))"
+    pattern = rf"{start}[\\/-]+{names}(?![A-Za-z0-9])"
+    return [("home folder", pattern, "~")]
 
 
 def rules(home):
@@ -51,6 +58,14 @@ def rules(home):
 
     def gone(what, pattern):
         return what, pattern, f"[removed {what}]"
+
+    def secret(before, value):
+        pattern = rf"({before})(?![\\\"'`]*\[removed ){value}"
+        return "secret value", pattern, r"\1[removed secret value]"
+
+    def setting(key, value):
+        equals = rf"{OPEN}[^\S\n]*[:=]+>?[^\S\n]*"
+        return secret(rf"(?<![\w-])(?:--{key}[^\S\n]+|{key}{equals})", value)
 
     return [
         gone(
@@ -60,16 +75,27 @@ def rules(home):
         ),
         gone(
             "URL with a password",
-            r"\b[a-z][a-z0-9+.-]{0,20}://[^\s/@:]*:[^\s@]+@[^\s\"'`<>)]*",
+            r"\b[a-z][a-z0-9+.-]{0,20}://[^\s/@:]*:(?!\d+/)[^\s@]+@[^\s\"'`<>)]*",
+        ),
+        secret(
+            rf"\bauthorization{OPEN}[^\S\n]*[:=][^\S\n]*{OPEN}basic[^\S\n]+",
+            r"[\w+/=-]+",
+        ),
+        secret(rf"\bcookie{OPEN}[^\S\n]*:[^\S\n]*{OPEN}(?=[\w.-]+=)", r"[^\n\"'`\\]+"),
+        secret(
+            r"\bcurl\b[^\n]{0,300}?\s(?:-u[^\S\n]*|--user[^\S\n=]+)",
+            r"(?:\"[^\":\n]*:[^\"\n]*\"|'[^':\n]*:[^'\n]*'|[^\s:\"']+:[^\s\"']+)",
         ),
         gone(
             "connection string",
-            rf"\b{CONNECTION_KEY}\s*=[^;\n\"'`]*;"
+            rf"\b{CONNECTION_KEY}\s*=[^;\n\"'`]*;(?=[^\n\"'`]*\b{CONNECTION_KEY}\s*=)"
             r"(?:[^\S\n]*\w[\w .-]*=[^;\n\"'`]*;?)*",
         ),
         gone(
             "token",
             r"\bgh[a-z]_[\w.-]{16,}|\bgithub_pat_\w{16,}|\bsk-[\w-]{16,}"
+            r"|\b[sr]k_(?:live|test)_\w{10,}|\bglpat-[\w.-]{10,}"
+            r"|\b(?:npm|hf)_[A-Za-z0-9]{20,}"
             r"|\bxox[a-z]-[\w-]{10,}|\bxapp-[\w-]{10,}"
             r"|https://hooks\.slack\.com/[^\s\"'`<>)]+"
             r"|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"
@@ -77,22 +103,16 @@ def rules(home):
             r"|\beyJ[\w-]+\.[\w-]+\.[\w-]*"
             r"|\bBearer\s+[\w.~+/=-]{16,}",
         ),
-        (
-            "secret value",
-            (
-                rf"((?<![\w-])(?:--{SECRET_KEY}[^\S\n]+"
-                rf"|{SECRET_KEY}[\"'`]?[^\S\n]*[:=]+>?[^\S\n]*))"
-                rf"(?![\"'`]?\[removed )(?:{QUOTED}|[^\s\"'`,;]+)"
-            ),
-            r"\1[removed secret value]",
-        ),
+        setting(SECRET_KEY, VALUE),
+        setting(TOKEN_KEY, TOKEN_VALUE),
         gone("email address", r"(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}\b"),
         *own_home(home),
         (
             "home folder",
             (
-                rf"(?:(?<![a-z])[a-z]:|(?<![\w.])(?:/mnt)?/[a-z]|(?<![\w.]))"
-                rf"[\\/]+Users[\\/]+{USER}|(?<![\w.])/home/{USER}"
+                rf"(?:(?<![a-z])[a-z]:|(?<![\w.])(?:/mnt)?/[a-z])"
+                rf"[\\/]+Users[\\/]+{USER}|(?<![\w.\\/])[\\/]+(?-i:Users)[\\/]+{USER}"
+                rf"|(?<![\w.])/home/{USER}"
             ),
             "~",
         ),
@@ -155,31 +175,39 @@ def make_draft(path, issue=None):
 
 
 def user_text(entry):
-    """The text of a message the user sent. Empty for everything else in a transcript."""
+    """The text of a message the user typed. Empty for everything else in a transcript."""
+    if entry["type"] == "user":
+        message, content = entry, entry["message"]["content"]
+    elif (
+        entry["type"] == "attachment"  # typed while the agent was at work
+        and entry["attachment"]["type"] == "queued_command"
+        and entry["attachment"]["commandMode"] == "prompt"
+    ):
+        message, content = entry["attachment"], entry["attachment"]["prompt"]
+    else:
+        return ""
     if (
-        entry.get("type") != "user"
-        or entry.get("isMeta")
+        message.get("isMeta")
         or entry.get("isSidechain")
         or entry.get("isCompactSummary")  # written by the model, with no other mark
         or "toolUseResult" in entry
-        or (entry.get("origin") or {}).get("kind", "human") != "human"
+        or (message.get("origin") or {}).get("kind", "human") != "human"
     ):
         return ""
-    content = entry["message"]["content"]
     if isinstance(content, list):
         if any(block["type"] == "tool_result" for block in content):
             return ""
-        content = "\n".join(b["text"] for b in content if b["type"] == "text")
+        texts = [block["text"] for block in content if block["type"] == "text"]
+        # an editor puts its open file or selection in a block of its own
+        content = "\n".join(t for t in texts if not t.startswith("<ide_"))
     return "" if content.lstrip().startswith(("<", "[")) else content
 
 
 def approved(lines, code):
-    """True when the user's last message about this code approves it."""
-    quoted = re.compile(
-        r"[\s>*`]+".join(APPROVE.split()) + rf"[\s>*`]+{code}\b", re.IGNORECASE
-    )
-    mention = re.compile(
-        rf"(\b(?:not|never|don['’]?t)\s+)?\bfile[\s`'\"*]+{code}\b", re.IGNORECASE
+    """True when the user's last message with this code has a line that is only the command."""
+    command = re.compile(
+        rf"[\s`]*(?:(?:yes|ok|okay|please|sure)[\s`,.!]+)*file[\s`]+{code}[\s`,.!]*",
+        re.IGNORECASE,
     )
     answer = False
     for line in lines:
@@ -189,8 +217,8 @@ def approved(lines, code):
             text = user_text(json.loads(line))
         except (ValueError, KeyError, TypeError, AttributeError):
             continue  # an unknown shape is not an approval
-        for match in mention.finditer(quoted.sub("", text)):
-            answer = not match[1]
+        if code in text.lower():
+            answer = any(command.fullmatch(part) for part in text.splitlines())
     return answer
 
 
@@ -208,7 +236,9 @@ def refusal(code):
     with found[0].open(encoding="utf-8", errors="replace") as lines:
         if approved(lines, code):
             return ""
-    return "the user has not approved this text in a message of this session"
+    return (
+        f"the user's last message with this code has no line that is only: file {code}"
+    )
 
 
 def file_draft(code):

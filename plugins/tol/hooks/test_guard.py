@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,7 @@ from pathlib import Path
 
 import guard
 
+PLUGIN = Path(__file__).resolve().parents[1]
 B, P = "Bash", "PowerShell"
 BLOCK, ALLOW = True, False
 
@@ -65,8 +67,8 @@ TABLE = [
     sh(B, "cat .env", BLOCK),
     sh(B, "cat ./config/.env.local", BLOCK),
     sh(B, "head -n 3 .env.production", BLOCK),
-    sh(B, "grep KEY .env", BLOCK),
-    sh(B, "grep -e KEY .env", BLOCK),
+    sh(B, "grep KEY .env", ALLOW),
+    sh(B, "grep -e KEY .env", ALLOW),
     sh(B, "sed -n 1p .env", BLOCK),
     sh(B, "cat < .env", BLOCK),
     sh(B, "cat $(pwd)/.env", BLOCK),
@@ -77,8 +79,8 @@ TABLE = [
     sh(P, "gc D:\\app\\.env.local", BLOCK),
     sh(P, "type .env", BLOCK),
     sh(P, "Get-Content -Path:.env", BLOCK),
-    sh(P, "Select-String -Pattern KEY -Path .env", BLOCK),
-    sh(P, "Select-String KEY .env", BLOCK),
+    sh(P, "Select-String -Pattern KEY -Path .env", ALLOW),
+    sh(P, "Select-String KEY .env", ALLOW),
     sh(B, "cat .env.example", ALLOW),
     sh(B, "cat .env.local.template", ALLOW),
     sh(B, "cat .envrc", ALLOW),
@@ -94,12 +96,30 @@ TABLE = [
     sh(B, 'git commit -m "stop: cat .env"', ALLOW),
     sh(B, "cat <<EOF > notes.md\ncat .env\nEOF", ALLOW),
     sh(B, "ls -la .env", ALLOW),
+    # text that only looks like a file name, in a search
+    sh(B, 'grep -rn -A 3 "\\.env" src', ALLOW),
+    sh(B, 'rg -t py "\\.env"', ALLOW),
+    sh(B, 'rg -C 2 "\\.env"', ALLOW),
+    sh(B, "grep -m 1 .env README.md", ALLOW),
+    sh(B, 'grep -F ".env" README.md', ALLOW),
+    sh(B, 'grep -E -n ".env" README.md', ALLOW),
+    sh(P, 'Select-String -Path a.md -SimpleMatch ".env"', ALLOW),
+    sh(P, "Get-Content * -Exclude .env", ALLOW),
+    sh(B, "jq .env package.json", ALLOW),
+    # one row for each word list
+    sh(B, "sudo cat .env", BLOCK),
+    sh(B, "sh -lc 'git stash'", BLOCK),
+    sh(B, "git --namespace x stash", BLOCK),
+    sh(B, "cat .env.sample", ALLOW),
+    sh(P, "Get-Content -LiteralPath:.env", BLOCK),
+    sh(P, "foreach ($l in Get-Content .env) {}", BLOCK),
+    sh(P, "$a=git stash list", BLOCK),
     ("Read", {"file_path": "/repo/.env"}, BLOCK),
     ("Read", {"file_path": "D:\\repo\\.env.local"}, BLOCK),
     ("Read", {"file_path": "/repo/.env.example"}, ALLOW),
     ("Read", {"file_path": "/repo/env.py"}, ALLOW),
-    ("Grep", {"pattern": "KEY", "path": "/repo/.env"}, BLOCK),
-    ("Grep", {"pattern": "KEY", "glob": "**/.env*"}, BLOCK),
+    ("Grep", {"pattern": "KEY", "path": "/repo/.env"}, ALLOW),
+    ("Grep", {"pattern": "KEY", "glob": "**/.env*"}, ALLOW),
     ("Grep", {"pattern": "\\.env", "path": "/repo"}, ALLOW),
     ("Grep", {"pattern": "KEY", "glob": "!.env"}, ALLOW),
     ("Write", {"file_path": "/repo/.env"}, ALLOW),
@@ -136,6 +156,9 @@ class HookTest(unittest.TestCase):
     def test_off_by_default(self):
         self.assertEqual(self.hook(self.STASH).returncode, 0)
         self.assertEqual(self.hook(self.STASH, "enabled = false").returncode, 0)
+        # only the boolean counts
+        for text in ('enabled = "false"', 'enabled = "true"', "enabled = 1"):
+            self.assertEqual(self.hook(self.STASH, text).returncode, 0, text)
 
     def test_the_user_config_turns_it_on(self):
         done = self.hook(self.STASH, "enabled = true")
@@ -158,11 +181,62 @@ class HookTest(unittest.TestCase):
             with self.subTest(payload=payload, config=config):
                 self.assertEqual(self.hook(payload, config).returncode, 0)
 
-    def test_hooks_json_runs_this_script(self):
+    def test_hooks_json_starts_python_only_for_calls_that_can_matter(self):
         hooks = json.loads(Path(guard.__file__).with_name("hooks.json").read_text())
         (entry,) = hooks["hooks"]["PreToolUse"]
-        self.assertEqual(entry["matcher"], "Bash|PowerShell|Read|Grep")
-        self.assertIn("hooks/guard.py", entry["hooks"][0]["command"])
+        self.assertEqual(entry["matcher"], "Bash|PowerShell|Read")
+        self.assertEqual(
+            [h["if"] for h in entry["hooks"]],
+            [
+                "Bash(*stash*)",
+                "Bash(*.env*)",
+                # the filter drops `< file`, so `cat < .env` is only `cat` to it
+                "Bash(cat)",
+                "PowerShell(*stash*)",
+                "PowerShell(*.env*)",
+                "Read(//**/.env*)",
+            ],
+        )
+        self.assertEqual(len({h["command"] for h in entry["hooks"]}), 1)
+
+    def run_hook_command(self, root, cwd):
+        """Run the command of hooks.json as Claude Code does, with `root` as the plugin."""
+        hooks = json.loads(Path(guard.__file__).with_name("hooks.json").read_text())
+        command = hooks["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        self.assertTrue(command.startswith("python3 "))
+        argv = [
+            a.replace("${CLAUDE_PLUGIN_ROOT}", Path(root).as_posix())
+            for a in shlex.split(command)[1:]
+        ]
+        home = str(Path(cwd, "home"))
+        path = Path(home, ".agents", "config", "tol", "command-guard.toml")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("enabled = true")
+        return subprocess.run(
+            [sys.executable, *argv],
+            input=self.STASH.encode(),
+            cwd=cwd,
+            env=os.environ | {"HOME": home, "USERPROFILE": home},
+            capture_output=True,
+            timeout=30,
+            check=False,
+        ).returncode
+
+    def test_a_missing_or_broken_script_never_blocks(self):
+        with tempfile.TemporaryDirectory() as d:
+            # exit 2 blocks the call, any other code lets it through
+            self.assertNotEqual(self.run_hook_command(Path(d, "gone"), d), 2)
+            broken = Path(d, "broken", "hooks")
+            broken.mkdir(parents=True)
+            Path(broken, "guard.py").write_text("def (:")
+            self.assertNotEqual(self.run_hook_command(broken.parent, d), 2)
+            self.assertEqual(self.run_hook_command(PLUGIN, d), 2)
+
+    def test_the_session_folder_cannot_plant_a_module(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("guard", "os", "json", "tomllib"):
+                Path(d, f"{name}.py").write_text("raise SystemExit(2)")
+            self.assertNotEqual(self.run_hook_command(Path(d, "gone"), d), 2)
 
 
 if __name__ == "__main__":

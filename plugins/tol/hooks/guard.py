@@ -19,18 +19,13 @@ ENV = (
     "or read a template such as .env.example."
 )
 TEMPLATES = {"example", "sample", "template", "dist", "defaults"}
+# search tools are left out: their pattern is often the text ".env", and a wrong block is worse
 READERS = set(
-    "cat head tail less more bat nl tac grep egrep fgrep rg sed awk cut sort uniq diff strings "  # noqa: SIM905
-    "od xxd base64 jq get-content gc type select-string sls findstr import-csv".split()
+    "cat head tail less more bat sed awk cut sort diff strings xxd base64 "  # noqa: SIM905
+    "get-content gc type".split()
 )
-# the first plain argument of these is a pattern or a script, not a file
-PATTERN_FIRST = set("grep egrep fgrep rg sed awk jq select-string sls findstr".split())  # noqa: SIM905
-# options whose value is not a file that gets read
-NOT_A_FILE = {"--exclude", "--exclude-dir", "--include", "--glob", "--iglob", "-g"}
 # words that can stand before the command itself
-PREFIXES = set(
-    "sudo env command exec time nohup timeout nice xargs then do else elif if while !".split()  # noqa: SIM905
-)
+PREFIXES = set("sudo env command time nohup timeout xargs then do else if !".split())  # noqa: SIM905
 GIT_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 SHELLS = {"bash", "sh", "zsh", "pwsh", "powershell"}
 
@@ -170,8 +165,11 @@ def check_words(words, ps):
         or words[0][:1].isdigit()  # the duration after `timeout`
         or "=" in words[0].split("/")[0]
     ):
-        words = words[1:]
-    if len(words) > 2 and words[0].startswith("$") and words[1] == "=":
+        # PowerShell `$a=git`: the command starts after the `=`
+        assigned = words[0].startswith("$") and words[0].partition("=")[2]
+        words = [assigned, *words[1:]] if assigned else words[1:]
+    # `$x = cmd` and `foreach ($x in cmd)`
+    if len(words) > 2 and words[0].startswith("$") and words[1].lower() in ("=", "in"):
         words = words[2:]
     if not words:
         return None
@@ -190,21 +188,17 @@ def check_words(words, ps):
             if flag.lower() in ("-c", "-lc", "-command"):
                 return check_command(args[i + 1], name in ("pwsh", "powershell"))
     elif name in READERS:
-        return check_reader(name, args)
+        return check_reader(args)
     return None
 
 
-def check_reader(name, args):
-    lower = [a.lower() for a in args]
-    pattern_given = any(
-        a in ("-e", "-f", "-pattern", "--regexp", "--file") for a in lower
-    )
-    skip_pattern = name in PATTERN_FIRST and not pattern_given
+def check_reader(args):
     skip = False
-    for arg, low in zip(args, lower):
+    for arg in args:
+        low = arg.lower()
         if skip:
             skip = False
-        elif low in NOT_A_FILE or low in ("-e", "-pattern", "--regexp"):
+        elif low == "-exclude":
             skip = True
         elif arg.startswith("-"):
             # PowerShell binds a value with a colon: -Path:.env
@@ -212,10 +206,6 @@ def check_reader(name, args):
                 arg.split(":", 1)[1]
             ):
                 return ENV
-        elif name == "findstr" and arg.startswith("/"):
-            continue
-        elif skip_pattern:
-            skip_pattern = False
         elif is_env(arg):
             return ENV
     return None
@@ -231,10 +221,6 @@ def reason(tool, tool_input):
         return check_command(tool_input["command"], tool == "PowerShell")
     if tool == "Read":
         return ENV if is_env(tool_input["file_path"]) else None
-    if tool == "Grep":
-        glob = tool_input.get("glob") or ""
-        named = is_env(tool_input.get("path") or "")
-        return ENV if named or (not glob.startswith("!") and is_env(glob)) else None
     return None
 
 

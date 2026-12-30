@@ -79,7 +79,7 @@ class ProtectedTest(unittest.TestCase):
                 if text is not None:
                     p = base / ".agents" / "config" / "tol" / f"{skill}.toml"
                     p.parent.mkdir(parents=True)
-                    p.write_text(text)
+                    p.write_bytes(text if isinstance(text, bytes) else text.encode())
             return resolve("tol", skill, SKILLS / skill, d / "repo", home=d / "home")
 
     def assert_refused(self, repo, *paths, skill="orchestrate"):
@@ -172,10 +172,17 @@ instructions = "drive the site"
                 self.assertNotIn("a.b =", out, text)
 
     def test_only_a_named_skill_or_instructions_binds_a_slot(self):
-        for value in ('"off"', '" off "', '"   "', "true", "[]"):
+        for value in ('"off"', '"Off"', '" OFF "', '"   "', "true", "[]"):
             self.assert_refused(
                 f'[phases.review]\nskill = {value}\ninstructions = ""', "phases.review"
             )
+
+    def test_a_file_that_is_not_utf8_is_named(self):
+        for layer in ("user", "repo"):
+            got = self.resolved(**{layer: "# caf\u00e9".encode("latin-1")})
+            out = render(*got)
+            self.assertRegex(out, r"CONFIG ERROR: .*orchestrate\.toml: .*utf-8")
+            self.assertIn("rounds = ", out)
 
     def test_bad_protected_in_the_user_file_keeps_the_shipped_list(self):
         for value in ('"off"', "5", "[1]", "{ a = 1 }"):

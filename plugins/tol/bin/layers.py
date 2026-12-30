@@ -25,7 +25,7 @@ def load(path):
     try:
         with open(path, "rb") as f:
             return tomllib.load(f), None
-    except (OSError, tomllib.TOMLDecodeError) as e:
+    except (OSError, ValueError) as e:  # bad TOML, or not UTF-8
         return None, f"{path}: {e}"
 
 
@@ -80,7 +80,9 @@ def mark(value, path, source, sources):
 
 def bound(table):
     values = (table.get(k) for k in ("skill", "instructions"))
-    return any(isinstance(v, str) and v.strip() not in ("", OFF) for v in values)
+    return any(
+        isinstance(v, str) and v.strip().lower() not in ("", OFF) for v in values
+    )
 
 
 def lowered(old, new, path):

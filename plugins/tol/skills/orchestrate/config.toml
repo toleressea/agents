@@ -58,7 +58,8 @@ skill = "tol:review"
 instructions = "scope is exactly the item's commits. fix=off, the orchestrator owns the fixes"
 
 # input: the item's commits and acceptance checks. done-when: each check has evidence.
-# output: each acceptance check as verified or failed, with evidence from the running product.
+# output: each acceptance check as verified, failed or not_verified (with the reason and tier),
+# with evidence from the running product.
 [phases.test]
 skill = "tol:test"
 instructions = "prove each acceptance check in the running product, not only with unit tests. fix=off, the orchestrator owns the fixes"

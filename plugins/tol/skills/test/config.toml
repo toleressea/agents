@@ -21,9 +21,10 @@ rounds = 2
 
 # top-level keys above, tables below: in TOML a key after a [table] header belongs to it
 
-# every stage. input: the change or bug to test, and the repo.
+# every stage. input: the change or bug to test, the repo, and the checks this stage can
+# answer, each with its oracle and precondition.
 # done-when: the stage's checks ran to completion, or none exist.
-# output: pass | fail | none-found, the command or method used, and evidence
+# output: each check as verified, failed or not_verified (with the reason), and pass | fail | none-found, the command or method used, and evidence
 # (failing test names, the error, a log path). a test stage also gives the number of tests
 # that ran and the line that shows it. none-found is not a failure, and it is not a pass.
 # a stage binds `skill`, `instructions`, or both (instructions then steer the skill).

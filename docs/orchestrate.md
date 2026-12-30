@@ -115,4 +115,48 @@ the same check fails on the commit before the change. Change no code.
 """
 ```
 
+## Optional lenses and plan questions
+
+Each example below is off until you add it.
+
+### Owner lens and security lens
+
+```toml
+# .agents/config/tol/review.toml
+[lenses.owner]
+instructions = """
+Run only when the caller says the item is deep, and otherwise return `none`. Use a strong model.
+This codebase is yours, and you will keep building on it. What would you merge as is,
+restructure, or fix nearby?
+Report only: the user decides what to do with each answer. Do not put this text in the
+implementer's brief, because it makes agents change more than was asked.
+"""
+
+[lenses.security]
+instructions = """
+trust boundaries: injection, unsafe deserialization, secrets in code. Use the full version when
+the change touches auth, permissions, secrets, outside input, files or URLs: for each of those,
+name who controls the value, follow it to where it is used, and check what stops misuse.
+"""
+```
+
+### Four plan questions
+
+The questions are adapted from Felix Rieseberg's article
+[How to be more ambitious](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/).
+
+```toml
+# .agents/config/tol/orchestrate.toml
+[phases.design]
+instructions = """
+compare at least two approaches and pick the simplest one that passes the acceptance checks.
+Verify each claim about existing code by reading that code.
+For a standard or deep item, also answer in the design:
+1. What would a top professional do here that nobody asked for?
+2. What is the rawest material they would start from?
+3. Which methods and tools would they use?
+4. What, other than the model or the user, would show that the result is right?
+"""
+```
+
 🤖 Generated with stochastic optimism by clankers 🤖

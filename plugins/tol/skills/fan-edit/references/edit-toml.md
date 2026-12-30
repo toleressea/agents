@@ -60,7 +60,7 @@ style = "Cinematic 1983 fantasy film still, 35mm film grain."
 
 [look.robe]
 prompt = "wearing the exact costume from the reference image: a muted dark sand robe with a high draped collar"
-negative = "tight clothing, bright"
+# negative = "..."                 # no effect with the fast mode that this tool uses. Say in prompt what should be there
 ref = "refs/robe.png"
 # fabric = "#2c201e"               # optional: start from plain cloth in this color, to hold the outline. It can make the cloth flat
 # start = 0.88                     # with fabric: how much the model may change that cloth. Below 0.8 it stays flat or gets blurry

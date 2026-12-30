@@ -35,7 +35,7 @@ From the first film edited this way (4K HEVC, 69 ranges, 37 sound tracks), from 
 **Generated content**
 - Text alone gives a different garment in every scene. One fixed reference picture fixes most of it.
 - A full-length reference gave wrong clothes in close-ups. A reference with only the upper half worked.
-- "Fitted" made clothes cling. "Loose, thick, opaque" helped, and so did naming unwanted things in `negative`.
+- "Fitted" made clothes cling. "Loose, thick, opaque" helped.
 - Repainting the arms, shoulders and neck gave wrong poses and a body that did not fit the head. Keeping them from the
   film was the largest improvement of all.
 - Compare with the original frame every time. The operator saw wrong arms at once when the original was next to them.
@@ -66,7 +66,10 @@ From the first film edited this way (4K HEVC, 69 ranges, 37 sound tracks), from 
 - When something looks wrong, look at the raw frames in `gen/<edit>/out` first, and correct as little as possible.
 - A patch at a collar gap covered the frames that were named, and the flicker stayed in others. The cause was a mask that
   ended below the collar.
-- Words become pictures. "Fur hide with hanging paws" for a throne gave a sleeping dog. Describe materials, not animals.
+- Words become pictures. "Fur hide with hanging paws" for a throne gave a sleeping dog. Describe materials, not animals. "No skin" and
+  "no slit" gave skin and slits, and several renders were lost before the text named only cloth.
+- Dress color that drifts inside a shot: measure something in the film beside the dress over time, and correct the dress
+  by the same change.
 
 **Reviews**
 - Reviewers that did not make the pictures found real faults that the maker had missed nearly every time.
@@ -83,6 +86,12 @@ From the first film edited this way (4K HEVC, 69 ranges, 37 sound tracks), from 
   21 faults worth fixing in approved shots, among them a flat shape without folds, an extra arm and a pink dress.
 - After the check of all shots together, the operator watched every shot once more in film order and sent 10 of 57 back,
   for shoes, one collar and folds that differed from the neighbours. Plan this last pass before the long encode.
+- The two hardest shots were solved by rounds of three new reviewers, who were not told what had been changed. After each
+  round the maker fixed what they named, and the next round had new reviewers.
+- Four of those rounds missed a bare leg, because their pictures started at frame 18 of the shot. They also passed a leg
+  that was too short, and only the operator saw it. Give reviewers every frame, with the film beside the result.
+- Reviewers see stills, and were 60 to 80% sure at the end. Playback stays the operator's job. A goal such as "nobody can
+  tell" never ends by itself: agree on how many rounds must pass, and stop when the operator says "good enough".
 - More tries did not help when the same complaint came back. Change the method, on a shot that already works.
 - Look at three finished test clips with the operator before a night run. This is the cheapest step of all.
 

@@ -13,7 +13,8 @@ else is corrected, on purpose: see "Cloth that looks real" in `lessons.md`.
    of it, such as the neckline. Do not offer a look that breaks the wish from step 1.
 5. **Write the garment down once.** Look at the picture the operator approved and name every part of it in the look's
    `prompt`: cloth, **folds**, color, neckline, back, belt (width, material, color, place), skirt length. The same words
-   go into every shot. Only `scene` changes.
+   go into every shot. Only `scene` changes. **Say only what should be there.** The model paints what a text names, also
+   in "no skin" or "no slit". `negative` has no effect: the fast mode runs with `cfg = 1`, and ComfyUI skips it there.
 6. **Make the reference from a photo-like picture.** Take the most real-looking frame of an approved render, and cut only
    the garment out onto white with `track.py cutout`, without face or skin. A flat drawing as reference makes every shot
    look computer-made. Make one version without the belt for shots that show no belt, or the model draws one anyway. For
@@ -45,6 +46,9 @@ else is corrected, on purpose: see "Cloth that looks real" in `lessons.md`.
 - **Coverage must not jump** between two frames. Compare the outline of the garment in neighbouring frames.
 - **The paint area must reach everything the garment touches,** such as the collar or a boot. The model cannot close a gap
   outside the mask. Next to bare skin it likes to paint more skin, so the text must say what covers it.
+- **A covered arm or leg keeps the length, place and pose it has in the film.** The cloth lies over it. Leave visible
+  hands, shins and shoes as film pixels. Mark the knee and the foot on the film frame before you draw the mask.
+- **Start at frame 0.** Look at the old costume in every frame of the shot, also where people pass in front.
 
 ## Small faults in a good render
 
@@ -61,10 +65,14 @@ A small script may change the pictures in `gen/<edit>/out/` for these. `render` 
 
 Copy the edit's `out` folder first. A new render moves the present one to `gen/<edit>/old/`, touch-ups included.
 
+**A hard spot that comes back:** two steps worked in the scripts of the first film. First, one render of the whole garment
+from nothing, with a crop that moves with the body. Then a second render of only the hole, started from the finished
+picture with the hole filled by the cloth beside it and grain, at a strength of 0.5 to 0.55. From 0.7 the model painted
+skin again. **This tool cannot do either step yet:** its crop stands still, and it always starts from the original film.
+
 **A small part that repeats, such as a belt:** describe one design exactly ("five identical round brass bars, stacked,
 with a narrow dark gap between them"), cut it out of one good frame as its own reference, and render only that part,
-enlarged, over the finished garment. **This tool cannot do that step yet:** it shows the model the original film around the
-mask, not the finished garment. Until then, describe the belt in the look and render it together with the garment.
+enlarged, over the finished garment. This tool cannot do that yet, for the same reason. Until then, describe the belt in the look and render it together with the garment.
 
 ## Removing a person
 

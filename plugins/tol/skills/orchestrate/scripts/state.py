@@ -75,8 +75,8 @@ ITEM = {
     "commits": [{"sha": "text", "subject": "text"}],
     "base_proof": {
         "result": ("", "fails", "none"),
-        "command": "text",
-        "exit": NUMBER + ", the exit code of the tests on the base commit",
+        "command": "text, needed by fails",
+        "exit": NUMBER + ", the exit code of the tests on the base commit, not 0",
         "line": "text, needed by fails",
         "reason": "text, needed by none",
     },
@@ -116,6 +116,7 @@ ITEM = {
             "result": ("pass", "fail", "not run"),
             "commit": COMMIT,
             "level": "given",
+            "acceptance": ["given: the checks as they were"],
             "accepted": ANSWER + ", when the user accepts a fail or not run",
             "stages": [
                 {
@@ -130,6 +131,7 @@ ITEM = {
                 {
                     "ac": "acceptance id, or empty",
                     "title": "text",
+                    "was": "the old title of a renamed check",
                     "oracle": "text, needed by verified and failed",
                     "precondition": "text",
                     "status": ("verified", "failed", "not_verified"),
@@ -250,9 +252,11 @@ def shape(kind, value, path, where, answers, found):
     if isinstance(kind, list):
         if not isinstance(value, list):
             return wrong("needs a list")
-        out = []
+        out, every = [], answers
         for v in value:
             name = (v.get("id") or v.get("title")) if isinstance(v, dict) else ""
+            if kind[0] is ITEM:
+                answers = {k: q for k, q in every.items() if name in plain(q["items"])}
             at = "/".join(str(x)[:40] for x in (where, name) if x)
             fits = shape(kind[0], v, path + "[]", at, answers, found)
             if isinstance(v, (dict, str)) and type(v) is type(fits):
@@ -268,10 +272,11 @@ def shape(kind, value, path, where, answers, found):
         return value if type(value) is int else wrong("needs a number")
     if not isinstance(value, str):
         return wrong("needs text")
-    if value and kind.startswith(ANSWER) and answers.get(value) != "answered":
-        return wrong(f"{value[:60]} is not an answered question")
+    status = answers.get(value, {}).get("status")
+    if value and kind.startswith(ANSWER) and status != "answered":
+        return wrong(f"{value[:60]} is not an answered question about this item")
     if value and kind == QUESTION and value not in answers:
-        return wrong(f"{value[:60]} is not a question")
+        return wrong(f"{value[:60]} is not a question about this item")
     return value
 
 
@@ -279,7 +284,7 @@ def problems(state):
     """Every (where, message) that is wrong in the record."""
     found = []
     questions = dicts(state.get("questions")) if isinstance(state, dict) else []
-    answers = {str(q.get("id")): q.get("status") for q in questions}
+    answers = {str(q.get("id")): {"items": []} | q for q in questions}
     run = shape(RUN, state, "", "", answers, found)
     ids = [i["id"] for i in run["items"]]
     for name in ids:
@@ -335,6 +340,11 @@ def approves(run, item, field, kind):
     return False
 
 
+def changed(item):
+    """False for an item without code, which has nothing to review."""
+    return bool(item["commits"]) or "implement" not in item["skipped"]
+
+
 def item_problems(item, run):
     deep = item["level"] == "deep"
     steps = [*run["flow"], "ready"]
@@ -354,12 +364,16 @@ def item_problems(item, run):
         yield "", "level_why: is empty"
     if item["now"] and not item["agent"]:
         yield "", "agent: now needs the id of the agent, or self"
-    for name in ("review", "test", *(["design"] if deep else [])):
+    for name in ["test"] + ["review"] * changed(item) + ["design"] * deep:
         if name in item["skipped"]:
             yield "", f"skipped: {name} cannot be skipped at level {item['level']}"
-    for result, field in (("fails", "line"), ("none", "reason")):
-        if item["base_proof"]["result"] == result and not item["base_proof"][field]:
-            yield "", f"base_proof: {result} needs {field}"
+    proof = item["base_proof"]
+    needs = {"fails": ("command", "exit", "line"), "none": ("reason",)}
+    for field in needs.get(proof["result"], ()):
+        if not proof[field]:
+            yield "", f"base_proof: {proof['result']} needs {field}"
+    if not all(c["sha"].strip() for c in item["commits"]):
+        yield "", "commits[].sha: is empty"
     shas = {c["sha"] for c in item["commits"]} | {""}
     for kind in ("reviews", "tests"):
         for e in item[kind]:
@@ -405,17 +419,22 @@ def unfinished(item, run, deep):
         return entry["commit"] == sha and rank(entry["level"]) >= rank(item["level"])
 
     tests = item["tests"]
+    asked = [a["text"] for a in item["acceptance"]]
     checks = tests[-1]["checks"] if tests else []
     if not item["acceptance"]:
         yield "", "no acceptance check"
     for a in item["acceptance"]:
         if a["id"] not in [c["ac"] for c in checks]:
             yield a["id"], "no check in the last test round"
-    # a dict, so a check of several rounds is named once
-    before = {(c["ac"], c["title"]): 0 for t in tests for c in t["checks"]}
-    for ac, title in before:
+    known = {}
+    for c in (c for t in tests for c in t["checks"]):
+        known.pop((c["ac"], c["was"]), None)
+        known[c["ac"], c["title"]] = 0
+    message = "a check of an earlier test round is missing. Renamed: name the old title"
+    message += " in `was`. Obsolete: keep it as a gap that the user accepts"
+    for ac, title in known:
         if (ac, title) not in [(c["ac"], c["title"]) for c in checks]:
-            yield title, "a check of an earlier test round is missing in the last one"
+            yield title, message
     for c in checks:
         gap = c["status"] == "not_verified" and (c["ac"] or c["tier"] == "MUST")
         if (gap or c["status"] == "failed") and not c["accepted"]:
@@ -423,14 +442,14 @@ def unfinished(item, run, deep):
                 c["ac"] or c["title"],
                 f"{c['status']}, and the user did not accept it",
             )
-    if tests and not current(tests[-1]):
-        yield "", "the last test round is older than the last commit or level"
+    if tests and not (current(tests[-1]) and tests[-1]["acceptance"] == asked):
+        yield "", "the last test round is older than the last commit, level or check"
     if tests and tests[-1]["result"] != "pass" and not tests[-1]["accepted"]:
         yield "", f"the last test round is `{tests[-1]['result']}`, and not accepted"
     ran = [t for t in tests if t["result"] != "not run"]
     if ran and ran[-1]["result"] == "fail" and not ran[-1]["accepted"]:
         yield "", "a failed test round needs a pass, or a fail that the user accepts"
-    if "review" in run["flow"]:
+    if "review" in run["flow"] and changed(item):
         reviews = item["reviews"]
         if not reviews or reviews[-1]["result"] != "done" or not current(reviews[-1]):
             yield "", "no finished review of the last commit at this level"
@@ -504,6 +523,8 @@ def set_fields(state, target, patch):
         value = fill(spec[key], value)
         print(f"{key}: {show(entry.get(key))} -> {show(value)}")
         entry[key] = value
+    if spec is ITEM["acceptance"][0]:
+        stamp(state, find(state, target.partition("/")[0])[0], "result")
     if spec is not ITEM:
         return
     stamp(state, entry)
@@ -580,6 +601,8 @@ def mark_results(item, new):
     for e in dicts(new.get("reviews")) + dicts(new.get("tests")):
         e["commit"] = e["commit"] or (commits[-1].get("sha") if commits else "")
         e["level"] = item.get("level", "")
+    for t in dicts(new.get("tests")):
+        t["acceptance"] = [a.get("text") for a in dicts(item.get("acceptance"))]
 
 
 def fix_cycle(item):
@@ -607,7 +630,7 @@ def give_ids(prefix, old, new):
         print(f"{e['id']}: {show(e['text'])}")
 
 
-def ask(state, patch):
+def ask(state, _, patch):
     only(patch, ASK)
     entry = fill(RUN["questions"][0], patch) | {"at": now(), "status": "open"}
     questions = state.setdefault("questions", [])
@@ -673,6 +696,18 @@ def locked(path):
                 msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
+def read(path):
+    """The bytes, or None without a file. Windows refuses a read during a replace."""
+    for _ in range(20):
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            return None
+        except PermissionError:
+            time.sleep(0.05)
+    raise Refused(f"{path.name} is held open by another program. Try again")
+
+
 def save(path, state, before):
     state["updated"] = now()
     text = json.dumps(state, indent=1, ensure_ascii=False)
@@ -680,7 +715,7 @@ def save(path, state, before):
     try:
         tmp.write_bytes(text.encode())
         for _ in range(20):
-            if (path.read_bytes() if path.exists() else None) != before:
+            if read(path) != before:
                 raise Refused("another program changed the record. Read it, try again")
             try:
                 os.replace(tmp, path)
@@ -726,11 +761,8 @@ def change(command, state, target, patch):
     """Change the state in place. Returns what to print."""
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
-        if command == "ask":
-            ask(state, patch)
-        else:
-            calls = {"set": set_fields, "append": append, "answer": answer}
-            calls[command](state, target, patch)
+        calls = {"set": set_fields, "append": append, "ask": ask, "answer": answer}
+        calls[command](state, target, patch)
     return said.getvalue().rstrip()
 
 
@@ -751,7 +783,7 @@ def run(command, folder, target, source):
     if command != "init" and not path.exists():
         raise Refused(f"no {path}. Start with `init`")
     if command == "check":
-        return check(parse(path.read_bytes(), path.name))
+        return check(parse(read(path), path.name))
     data = Path(source).read_bytes() if source else sys.stdin.buffer.read()
     patch = parse(data, source or "stdin")
     if command == "init":
@@ -759,7 +791,7 @@ def run(command, folder, target, source):
         refuse_new(command, None, state)
         path.parent.mkdir(parents=True, exist_ok=True)
     with locked(path):
-        before = path.read_bytes() if path.exists() else None
+        before = read(path)
         if command != "init":
             old = parse(before, path.name)
             if not isinstance(old, dict):

@@ -41,11 +41,11 @@ An item also waits when an open question lists it, so one answer frees every ite
 | Needed by | Fields and values |
 |:---|:---|
 | gap-tiers | `acceptance`: `{id, text}` with AC1, AC2. Check: `ac` (an id or empty), `status` (`verified`, `failed`, `not_verified`), `reason`, `tier` (`MUST`, `SHOULD`, `COULD`, `WONT`), `accepted` (id of the answered question). `not_verified` needs `reason` and `tier`. `WONT` needs `accepted`. A `failed` check can also hold `accepted`, and keeps its status |
-| oracles | Check: `title`, `oracle`, `precondition`, `evidence`. `verified` and `failed` need `oracle` and `evidence` |
-| not-run | `tests`: `{round, result, commit, level, accepted, stages, checks}`. The script fills `commit` and `level`. `result`: `pass`, `fail`, `not run`. Stage: `name`, `result` (`pass`, `fail`, `none-found`), `command`, `ran` (a number), `line`. `pass` needs a passed stage with `ran` above 0, and nothing failed |
+| oracles | Check: `title`, `was` (the old title of a renamed check), `oracle`, `precondition`, `evidence`. `verified` and `failed` need `oracle` and `evidence` |
+| not-run | `tests`: `{round, result, commit, level, acceptance, accepted, stages, checks}`. The script fills `commit`, `level` and `acceptance` (the texts at that time). `result`: `pass`, `fail`, `not run`. Stage: `name`, `result` (`pass`, `fail`, `none-found`), `command`, `ran` (a number), `line`. `pass` needs a passed stage with `ran` above 0, and nothing failed |
 | review-proof | `reviews`: `{round, scope, result, commit, level, lenses, findings, note}`. `scope`: `item` or `fix`. `result`: `done`, `error`. Lens: `name`, `result` (`findings`, `none`, `error`), `files`. `result = "done"` without lenses, or with a lens in `error`, is refused |
 | limited-rounds | Finding: `id` (F1), `source`, `file`, `line`, `text`, `cause` (`change`, `fix`), `action` (`open`, `fixed`, `skipped`), `question`, `note`. When finished reviews of two commits each hold a finding with cause `fix` that is not `skipped`, and one is still `open`, `append` prints `STOP: two fix passes each added a problem` |
-| fails-on-base | `kind` (`change`, `bug`), `base_proof`: `{result, command, exit, line, reason}`. `result`: `fails` (needs `line`) or `none` (needs `reason`) |
+| fails-on-base | `kind` (`change`, `bug`), `base_proof`: `{result, command, exit, line, reason}`. `result`: `fails` (needs `command`, `line` and an `exit` other than 0) or `none` (needs `reason`) |
 | quality-levels | `level` (`light`, `standard`, `deep`), `level_why`, `level_by`, `approved_approach`, `approved_result`. The last three hold ids of answered questions that approve this item. `stamp` (written by the script) counts the questions that existed at the last change |
 | resume | `agent`: the id of the agent described in `now`, empty when none runs, `self` for the orchestrator's own work. `set` refuses `now` without `agent` |
 | command-guard | none. Its switch is in the user's config |
@@ -55,7 +55,7 @@ An item also waits when an open question lists it, so one answer frees every ite
 ## Rules the script enforces
 
 - Each review and test belongs to a commit (the last one, unless the entry names another) and to the item's level.
-  `ready` counts only a last review and a last test round of the last commit, at this level or a higher one.
+  `ready` counts only a last review and a last test round of the last commit, at this level or a higher one. A test round also needs the current acceptance checks.
 - `ready` needs a check in the last test round for each acceptance id and for each check of an earlier round. Each is `verified`,
   or has `accepted`. A gap without `ac` blocks only as MUST. The round is `pass`, or has `accepted`. A `not run` never cancels a `fail`.
   When `flow` has `review`, the last review is `done`, and a full one (`scope = "item"`) exists at this level. No finding `open`.
@@ -64,9 +64,9 @@ An item also waits when an open question lists it, so one answer frees every ite
 - A phase in `flow` is gone through or named in `skipped`.
 - An approval needs a question with the right `approves`, for this item only, asked after the last change of what it approves:
   the design, the last result, or the level.
-- `skipped` cannot hold `review` or `test`. It cannot hold `design` for a deep item.
+- An item with `implement` in `skipped` and no commits needs no review. Otherwise `skipped` cannot hold `review`, and it never holds `test`. It cannot hold `design` for a deep item.
 - A deep item moves to `implement` only with `approved_approach`. A lower `level` needs a new `level_by` in the same call.
-- The script checks that a question is answered. It cannot judge if the answer means yes.
+- A question that a field names must list this item. The script checks that it is answered. It cannot judge if the answer means yes.
 
 ## Writing
 

@@ -545,7 +545,12 @@ class StateTest(unittest.TestCase):
                 {"tests": [TEST | {"checks": [CHECK | {"title": ""}]}]},
                 "title: is empty",
             ),
-            ("append", "export", {"decisions": [decision]}, "Q9 is not a question"),
+            (
+                "append",
+                "export",
+                {"decisions": [decision]},
+                "Q9 is not a question about this item",
+            ),
             (
                 "append",
                 "export",
@@ -560,6 +565,19 @@ class StateTest(unittest.TestCase):
                 "used twice",
             ),
             ("append", "run", {"items": [ITEM | {"id": "run"}]}, "not `run`"),
+            ("append", "export", {"commits": [{"subject": "x"}]}, "sha: is empty"),
+            (
+                "set",
+                "export",
+                {"base_proof": {"result": "fails", "command": "x", "line": "x"}},
+                "fails needs exit",
+            ),
+            (
+                "set",
+                "export",
+                {"base_proof": {"result": "fails", "exit": 1, "line": "x"}},
+                "fails needs command",
+            ),
             ("ask", None, {"question": " "}, "question: is empty"),
             ("ask", None, {"question": "?", "approves": "result"}, "exactly one item"),
             ("answer", "Q9", {"answer": "x"}, "no question Q9"),
@@ -580,6 +598,97 @@ class StateTest(unittest.TestCase):
         self.add(tests=[TEST])
         self.ok("set", "export", value={"phase": "test"})
         self.ok("set", "export", value={"phase": "ready"})
+
+    def test_an_item_without_code_changes_needs_no_review(self):
+        self.start(phase="requirements")
+        skipped = {"skipped": ["design", "review"]}
+        self.refused("review cannot", args=["set", "export"], value=skipped)
+        value = {"phase": "test", "skipped": ["design", "implement", "review"]}
+        self.ok("set", "export", value=value)
+        go = {"phase": "ready"}
+        self.refused("AC1: ready: no check", args=["set", "export"], value=go)
+        self.add(tests=[TEST])
+        self.ok("set", "export", value=go)
+        self.ok("set", "export", value={"phase": "test"})
+        value = {"commits": [COMMIT]}
+        self.refused("review cannot", args=["append", "export"], value=value)
+        value = {"skipped": ["design", "implement"]}
+        self.ok("set", "export", value=value)
+        self.add(commits=[COMMIT], tests=[TEST])
+        self.refused("no finished review", args=["set", "export"], value=go)
+
+    def test_an_answer_counts_only_for_its_items(self):
+        self.start()
+        self.ok("append", "run", value={"items": [ITEM | {"id": "other"}]})
+        self.ok("ask", value={"question": "Go?", "items": ["other"]})
+        self.ok("ask", value={"question": "Go?"})
+        for name in ("Q1", "Q2"):
+            self.ok("answer", name, value={"answer": "yes"})
+            finding = FINDING | {"question": name}
+            for value in (
+                {"tests": [TEST | {"accepted": name}]},
+                {"tests": [TEST | {"checks": [CHECK | {"accepted": name}]}]},
+                {"reviews": [REVIEW | {"findings": [finding]}]},
+                {"decisions": [{"what": "x", "by": "user", "question": name}]},
+            ):
+                with self.subTest(name=name, value=value):
+                    args = ["append", "export"]
+                    self.refused("question about this item", args=args, value=value)
+        self.ok("append", "other", value={"tests": [TEST | {"accepted": "Q1"}]})
+
+    def test_a_renamed_check_names_its_old_title(self):
+        self.start()
+        self.finish(checks=[CHECK | {"title": "one"}])
+        two, three = CHECK | {"title": "two"}, CHECK | {"title": "three", "was": "two"}
+        self.add(tests=[TEST | {"checks": [two]}])
+        self.ready("one: ready: a check of an earlier test round is missing", "`was`")
+        self.add(tests=[TEST | {"checks": [two | {"was": "one"}]}])
+        self.add(tests=[TEST | {"checks": [three]}])
+        self.ready()
+
+    def test_a_changed_acceptance_check_needs_a_new_test(self):
+        self.start()
+        self.finish()
+        self.ok("set", "export/AC1", value={"text": "two files download"})
+        self.ready("the last test round is older")
+        self.add(tests=[TEST])
+        self.ready()
+        value = {"acceptance": [{"text": "it opens"}]}
+        self.refused("phase back first", args=["append", "export"], value=value)
+
+    def test_what_makes_an_approval_old(self):
+        self.start(phase="design", level="deep")
+        for call in (
+            ("append", "export", {"acceptance": [{"text": "it opens"}]}),
+            ("append", "export", {"commits": [COMMIT]}),
+            ("append", "export", {"reviews": [REVIEW]}),
+            ("append", "export", {"tests": [TEST]}),
+            ("set", "export/AC1", {"text": "two files download"}),
+        ):
+            with self.subTest(call=call):
+                value = {"approved_result": self.answered(approves="result")}
+                self.ok("set", "export", value=value)
+                self.ok(*call[:2], value=call[2])
+                self.refused("asked after", args=["set", "export"], value=value)
+
+    def test_a_read_during_a_write_is_tried_again(self):
+        self.start()
+        real, tries = Path.read_bytes, [PermissionError] * 3
+
+        def busy(path):
+            if path.name == "state.json" and tries:
+                raise tries.pop()
+            return real(path)
+
+        with (
+            mock.patch.object(Path, "read_bytes", busy),
+            mock.patch.object(state.time, "sleep"),
+        ):
+            self.assertEqual(self.call("check"), (0, "ok\n"))
+            tries += [PermissionError] * 99
+            code, out = self.call("check")
+        self.assertEqual(code, 1)
+        self.assertIn("held open by another program", out)
 
     # levels
 

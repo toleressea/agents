@@ -14,7 +14,7 @@ In the tables, `<this>` is required and `[this]` is optional. Every composite sk
 
 | After `/tol:` | Also needs |
 |:---|:---|
-| `orchestrate <what you want>` | Nothing |
+| `orchestrate <what you want>` | Outside auto mode, [two allow rules](orchestrate.md#permissions) |
 | `review [free text]` | Nothing |
 | `test [what to test]` | `git`, to prove that a bug's test fails without the fix |
 | `commit [all]` | Nothing |

@@ -47,6 +47,15 @@ refuses unknown fields and values. It also refuses to call an item ready while a
 never ran, a finding or question is open, or a bug has no proof that its test can fail. You can
 accept a gap, and the record keeps your answer.
 
+## Permissions
+
+The agents read their rules from the plugin and write their results to the run folder. Both are
+outside your repo. In auto mode that works. In other modes, allow it in `~/.claude/settings.json`:
+
+```json
+{ "permissions": { "allow": ["Read(~/.claude/plugins/**)", "Edit(~/.agents/orchestrate-runs/**)"] } }
+```
+
 ## Change or add a phase
 
 Put this in your repo. It replaces the test phase and adds a changelog phase:

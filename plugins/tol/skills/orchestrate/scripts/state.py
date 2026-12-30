@@ -45,7 +45,7 @@ ITEM = {
     "phase": "a name in flow, or ready",
     "skipped": ["phase that was left out"],
     "now": "what an agent is doing, empty when none is",
-    "agent": "id of that agent, or self. Set together with now",
+    "agent": "id of that agent, its description while the id is unknown, or self",
     "blocked_on": "a block that is not a question",
     "summary": "what changed and why",
     "branch": "text",
@@ -67,7 +67,7 @@ ITEM = {
     "base_proof": {
         "result": ("", "fails", "none"),
         "command": "text",
-        "exit": NUMBER,
+        "exit": NUMBER + ", the exit code of the tests on the base commit",
         "line": "text, needed by fails",
         "reason": "text, needed by none",
     },
@@ -136,7 +136,12 @@ ASK = {
     "options": [{"choice": "text", "shows": "what the user will see"}],
     "recommended": "one of the choices",
 }
-INIT = {"repo": "path", "base": "text", "flow": ["phase"], "scope": "the request"}
+INIT = {
+    "repo": "absolute path of the checkout",
+    "base": "branch or commit",
+    "flow": ["phase"],
+    "scope": "the request, word for word",
+}
 RUN = {
     "run": "given",
     "session": "id of the Claude session",
@@ -183,7 +188,7 @@ def empty(kind):
         return {k: empty(v) for k, v in kind.items()}
     if isinstance(kind, list):
         return []
-    return 0 if kind == NUMBER else ""
+    return 0 if str(kind).startswith(NUMBER) else ""
 
 
 def fill(kind, value):
@@ -238,7 +243,7 @@ def shape(kind, value, path, where, answers, found):
         return wrong(
             f"{json.dumps(value)[:60]} is not allowed. Allowed: {allowed(kind)}"
         )
-    if kind == NUMBER:
+    if kind.startswith(NUMBER):
         return value if type(value) is int else wrong("needs a number")
     if not isinstance(value, str):
         return wrong("needs text")
@@ -582,6 +587,8 @@ def run(command, folder, target, source):
         for key in INIT:
             if not patch.get(key):
                 raise Refused(f"{key}: is missing")
+        if not Path(str(patch["repo"])).is_dir():
+            raise Refused("repo: needs the path of the checkout, for a later session")
         state = fill(RUN, patch)
         state["run"] = path.absolute().parent.name
         state["session"] = os.environ.get("CLAUDE_CODE_SESSION_ID", "")

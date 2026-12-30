@@ -118,7 +118,13 @@ class StateTest(unittest.TestCase):
 
     def start(self, **item):
         self.ok(
-            "init", value={"repo": "r", "base": "main", "flow": FLOW, "scope": "do it"}
+            "init",
+            value={
+                "repo": str(self.input.parent),
+                "base": "main",
+                "flow": FLOW,
+                "scope": "do it",
+            },
         )
         self.ok("append", "run", value={"items": [ITEM | item]})
 
@@ -159,13 +165,15 @@ class StateTest(unittest.TestCase):
         self.assertEqual(self.item()["acceptance"][0]["id"], "AC1")
         self.assertEqual(self.item()["blocked_on"], "")
         self.assertEqual(self.call("check"), (0, "ok\n"))
-        value = {"repo": "r", "base": "main", "flow": FLOW, "scope": "x"}
+        value = {"repo": ".", "base": "main", "flow": FLOW, "scope": "x"}
         self.refused("exists", args=["init"], value=value)
 
     def test_init_needs_every_field(self):
         code, out = self.call("init", value={"repo": "r"})
         self.assertEqual(code, 1)
         self.assertIn("base: is missing", out)
+        value = {"repo": "my repo", "base": "main", "flow": FLOW, "scope": "x"}
+        self.assertIn("path of the checkout", self.call("init", value=value)[1])
         self.assertFalse(self.run_dir.exists())
 
     def test_set_prints_the_old_and_the_new_value(self):

@@ -10,7 +10,8 @@ These rules hold for every job.
 - Check `git branch --show-current` before every write. If it is not the branch in your
   prompt, stop and report.
 - Stage files by name. Never stage, restore or edit a file that was changed before the run.
-- Never merge, push, stash, or rewrite history (reset, rebase, amend).
+- Never merge, push, stash, or rewrite history (reset, rebase, amend). Exception: the agent of
+  a configured phase whose instructions say to push may push.
 - Never delete a test. List it in your report instead.
 
 ## Work

@@ -70,7 +70,8 @@ Set up `workspace`, then take the item through the rest of `order`.
 - **A deep item** needs two approvals, each through its own `ask` with `approves`, after you
   recorded what it approves. After `design`: show the design, the main option it rejects and
   how to undo the change (`approved_approach`). The same answer serves a `design` gate. After
-  the last test round: show the evidence per acceptance check, the gaps and the open risks
+  the last test round: first `ask` the user to accept each gap, and record the answers in a
+  new round. Then show the evidence per acceptance check, the gaps and the open risks
   (`approved_result`). An answer that is not a clear yes leaves the field empty. In a headless
   run, end your turn with the open question.
 - **Gate:** after a phase listed in `gates`, show its output, `ask` and wait.
@@ -85,7 +86,7 @@ Set up `workspace`, then take the item through the rest of `order`.
   not a clean review: record it and run the round again.
 - **Test:** pass the acceptance checks with their ids, and record every check with its `ac`. For
   a repeated test, build the list from the checks in the record: each one runs again under the
-  same title, or becomes a gap. When the repo has no tests, or they cannot run here, record
+  same title (else name the old one in `was`), or becomes a gap. When the repo has no tests, or they cannot run here, record
   `not run` and `ask` the user to accept it.
 - **Findings:** check each one against the code before you act on it, since reviewers are
   wrong at times. Send accepted findings to an agent, never fix them yourself. Then review the
@@ -98,12 +99,14 @@ Set up `workspace`, then take the item through the rest of `order`.
 - **A choice the scope did not settle:** take the smaller, reversible option and record it in
   `decisions` with `by: "orchestrator"`. Use `by: "user"` only for what the user really said.
 
+An item without code changes skips `implement` and `review`, but not `test`.
+
 Then `set` the phase to `ready`. The script refuses while something is missing: do that work,
 or `ask` the user to accept the gap. Never change an entry only to get past a refusal.
 
 ## 4. Finish
 
-Leave the branch unmerged and unpushed. In a few lines, give the user: the branch, each item
+Leave the branch unmerged, and unpushed unless a configured phase says to push. In a few lines, give the user: the branch, each item
 with its result and its evidence, the gaps, decisions you made for them, what is open, and
 what went badly in the run, merged by cause from the agents' reports.
 

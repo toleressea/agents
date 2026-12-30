@@ -63,7 +63,7 @@ Put this in your repo. It replaces the test phase and adds a changelog phase:
 
 ```toml
 # .agents/config/tol/orchestrate.toml
-order = ["requirements", "design", "implement", "review", "test", "changelog"]
+order = ["requirements", "design", "implement", "changelog", "review", "test"]
 
 [phases.test]
 instructions = "drive the site in a browser with Playwright"
@@ -71,6 +71,8 @@ instructions = "drive the site in a browser with Playwright"
 [phases.changelog]
 instructions = "one line per change users can see"
 ```
+
+Put a phase that commits before `review`: review and test count only for the last commit.
 
 The repo file can add a phase, a gate or a stop, and replace what a phase does. Only you can
 remove one, in your own file or for one run. [How the config works](config.md) explains the layers.
@@ -91,6 +93,7 @@ Adding this phase is the user's permission to push the run's branch and open its
 which the agent brief and the last step of a run otherwise forbid. Never merge.
 Push, then open the PR, or update it when it exists. Give its body a `Decisions` section with two
 lists: `Made with the user`, and `Made without the user (please check)`.
+Commit nothing here: a failed check that needs a fix goes back to `implement`.
 Wait for CI. Call a failed check already broken only when it also fails on the base branch.
 """
 ```

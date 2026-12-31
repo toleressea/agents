@@ -48,6 +48,13 @@ If the block above is missing (another agent, or the command did not run), read
      there: `failed`, `proof: missing`. 2: read the output and correct the call. Still 2: `not_verified`,
      `MUST`, `proof: missing`. Only when the fix changes no behavior, or the bug needs something this
      machine lacks: `not_verified`, `SHOULD`, `proof: none` with that reason.
+   - **Proof in a built app:** only when the test needs a build or imported assets that a fresh worktree
+     cannot make. Run the scenario on a build of the commit before the fix, and show that the build is from
+     that commit. Save the command, the exit code (not 0), the line with the bug's full failure message and
+     the commit. Then run the same scenario on a build with the fix. Fails before and passes after:
+     `verified`, `proof: fails` with that line. Any part missing: `not_verified`, `MUST`, `proof: missing`.
+     When the fix changes the limit that the scenario asserts, report the old measured value next to the
+     new limit.
    - Do not pipe a test command into `tail` or another command: its exit code is then lost.
    - Observe what the check claims. "The page loaded" and "no errors" prove nothing about a feature. A
      mocked response proves rendering only. Open each screenshot before you cite it.

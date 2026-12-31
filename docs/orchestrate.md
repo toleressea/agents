@@ -20,7 +20,11 @@ possible data loss, a new dependency, a deleted test, or work outside the scope.
 the exception, see below. To approve every design, add one line to the config:
 `gates = ["requirements", "design"]`.
 
-It never merges. You do.
+Items that do not touch the same files run at the same time, each group in its own git worktree. You
+see the groups before your go. To run all items one after another, set `workspace` in the config:
+`workspace = "one branch named orch/<run>, items one after another"`.
+
+It joins the groups on the run's own branch, `orch/<run>`. It never merges that branch. You do.
 
 ## Levels
 
@@ -46,7 +50,8 @@ the repo instead, set a path in the config: `design_dir = "docs/specs"`.
 Only [a small script](../plugins/tol/skills/orchestrate/scripts/state.py) writes the JSON file. It
 refuses unknown fields and values. It also refuses to call an item ready while a check failed or
 never ran, a finding or question is open, or the last commit has no review and test. A bug needs
-proof that its test fails without the fix, or the reason why no test can. You can accept a gap or
+proof that its test fails without the fix, or the reason why no test can. When the test needs a built
+app, the proof is a saved run on a build from before the fix. You can accept a gap or
 a failure, and the record keeps your answer.
 
 ## Permissions

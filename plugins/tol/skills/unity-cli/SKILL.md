@@ -17,7 +17,7 @@ A command name that fails as unknown was probably renamed: `unity command --quer
 
 - **The Editor is open on this project.** `unity status --until-ready` waits for it, through a domain reload too, but it reports `ready` while a compile still runs: after a recompile, poll `script recompile_status`. Both `completed` and `up_to_date` end the wait. Compare the status value, because a search for `failed` also matches `"failed": false`.
 - With two Editors open (main checkout and a worktree), pass `--project-path <checkout>` on every call.
-- **Always pass `--result-only` to `unity command`** (`unity status` rejects it). The default envelope can read as success for a call that failed, for example a test run whose filter matched nothing.
+- **Always pass `--result-only` to `unity command`** (`unity status` and calls with `--detach` reject it). The default envelope can read as success for a call that failed, for example a test run whose filter matched nothing.
 - `unity command editor set_auto_tick --enabled true` keeps the Editor compiling and ticking while it is not the focused window.
 
 ## Project commands and running players

@@ -35,6 +35,9 @@ If the block above is missing (another agent, or the command did not run), read
      Give each the diff (or the exact commits and files), the lens binding, the output format below, and
      this rule: change nothing in the checkout, and read other commits with `git show` and `git diff`, never
      with `checkout`. Use an agent type without Edit and Write tools when there is one.
+   - Subagents and at least `two_correctness_from` changed lines (0: never): run the correctness lens as two
+     independent agents. One goes file by file, the other starts from each behavior a user can see. Both read
+     the whole diff. Report them as one lens, which is an `error` when either one is.
    - `parallel = false`, or fewer changed lines than `inline_below`: run the lenses in order yourself.
    - Each lens returns findings: `file:line | severity | claim | evidence`. A lens with no findings says
      `none`. It also returns the files of the diff it read, and a lens skill that builds its own diff

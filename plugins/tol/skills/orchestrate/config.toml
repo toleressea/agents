@@ -13,8 +13,8 @@ order = ["requirements", "design", "implement", "review", "test"]
 # review and test repeat on the fixes, up to this many times. What is left goes to the user.
 rounds = 3
 
-# where the work happens. The user merges, always.
-workspace = "one branch named orch/<run>, items one after another. Use a git worktree per group of items only when the user asks for parallel work"
+# where the work happens. The user merges the run's branch, always.
+workspace = "one branch named orch/<run>. Items that touch the same files, or need the same resource alone (a performance measurement, a single app instance), form a group and run one after another. Groups run at the same time, each in its own git worktree on a branch orch/<run>-<group>. A single group works on orch/<run> without a worktree"
 
 # where a design is saved: the run folder, or a path relative to the repo root, such as
 # "docs/specs", for a project that wants its designs committed
@@ -56,7 +56,7 @@ instructions = "read the code each item touches first. Split the request into it
 [phases.design]
 instructions = "compare at least two approaches and pick the simplest one that passes the acceptance checks. Verify each claim about existing code by reading that code"
 
-# input: the item and its design. done-when: the change is committed on the run's branch.
+# input: the item and its design. done-when: the change is committed on the item's branch.
 # output: commits, decisions made, assumptions.
 [phases.implement]
 instructions = "follow the repo's agent instructions. Write the test first where there is logic. One commit per discrete change"

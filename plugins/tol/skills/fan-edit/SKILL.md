@@ -43,7 +43,7 @@ kept, and only changed parts are encoded again.
 | `$T review <edit>` | every frame, film above and result below, plus large pairs of the first, middle, last and fastest frame |
 | `uv run ${CLAUDE_SKILL_DIR}/scripts/track.py -p <project> mask <name>` | follows a person or object, writes a mask and a sheet |
 | `$T gen [edit ...] [--looks a b]` | draws replacement content. `--looks` compares designs on one frame per scene |
-| `$T render`, `$T assemble <out.mkv>`, `$T verify <out.mkv>` | encodes the changed parts, joins them, checks the result |
+| `$T render`, `$T assemble <out.mkv>`, `$T verify <out.mkv>` | encodes the changed parts, joins them, compares the file with the edits. `verify` cannot see an agreed shot that has no edit |
 
 Read `references/edit-toml.md` (all settings) and `references/lessons.md` (what went wrong before) before the first edit.
 
@@ -53,12 +53,15 @@ Read `references/edit-toml.md` (all settings) and `references/lessons.md` (what 
    the reason (HDR, interlaced, another codec).
 2. **Find.** Follow the `find` slot. Show the operator the shots and ranges, then follow `approve_shots`. Ask for every
    scene whether it is needed at all. Removing it (`op = "remove"`) takes minutes, and replacing it can take a night.
+   Save the agreed list in the project folder: each shot with its frame range and the decision, also `keep the original`.
 3. **Method.** Pick one entry of `methods` per edit. When the operator is not sure, preview several methods on the same
    shot and let them compare.
 4. **Sample.** Write the `[[edit]]` entries, run `plan`, then `preview` each kind of edit. For `replace`, get the design
    approved on stills from several scenes, then as moving tests: a close-up, a wide shot, and the hardest type. Do not
    start a batch before the operator approved those tests. Follow `approve_samples`.
-5. **Make.** Follow `compute` for replaced shots, then `render` and `assemble`. Before you start, give a time estimate
+5. **Make.** Follow `compute` for replaced shots. Before `render`, compare every shot on the agreed list with the output
+   of `plan`: it has the agreed edit over its whole range, lies inside a removed scene, or is marked `keep the original`.
+   Otherwise stop and name the shot. Then `render` and `assemble`. Before you start, give a time estimate
    based on one measured part. As a guide: 5,122 edited 4K frames took 49 minutes, joining a 53 GB film 17, `verify` 49.
 6. **Check.** Run every entry in `checks`. Fix a failure at its cause and check again. Then follow `feedback`. The
    operator's grade counts, also when it differs from a check.

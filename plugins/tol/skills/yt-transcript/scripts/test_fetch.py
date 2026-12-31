@@ -1,4 +1,27 @@
+import subprocess
+import sys
+
+import fetch
+import pytest
 from fetch import lines, pick
+
+
+def test_main_reports_a_failure_when_stderr_is_not_utf8(monkeypatch):
+    real = subprocess.run
+    code = "import sys; sys.stderr.buffer.write(b'blocked \\x81'); sys.exit(3)"
+    fake = [sys.executable, "-c", code]
+    monkeypatch.setattr(subprocess, "run", lambda _, **kw: real(fake, **kw))
+    monkeypatch.setattr(sys, "argv", ["fetch.py", "x"])
+    with pytest.raises(SystemExit, match="exit code 3\nblocked"):
+        fetch.main()
+
+
+def test_main_reports_a_failure_without_stderr(monkeypatch):
+    failed = subprocess.CompletedProcess([], 3, stdout=None, stderr=None)
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: failed)
+    monkeypatch.setattr(sys, "argv", ["fetch.py", "x"])
+    with pytest.raises(SystemExit, match="exit code 3"):
+        fetch.main()
 
 
 def test_pick_never_takes_translated_auto_track():

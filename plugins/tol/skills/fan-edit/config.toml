@@ -40,7 +40,7 @@ skill = "tol:render-farm"
 # output: per edit keep, redo or another method, with a note
 [feedback]
 skill = "tol:pretty-html"
-instructions = "one page with one looping clip per edit, not one long film. A switch between film and result on the same frame, slow motion, single steps, buttons for the grade, a note field that can add the frame number, and an export. Show failed edits too. A new version clears the old grade and shows it next to the version buttons"
+instructions = "one page with one looping clip per edit, not one long film. A switch between film and result on the same frame, slow motion, single steps, buttons for the grade, a note field that can add the frame number, and an export. Show failed edits too, and each removed scene with the preview of its join. A new version clears the old grade and shows it next to the version buttons"
 
 # run on the finished film. input: film and output file. done-when: it ran. output: pass or fail, with evidence
 [checks.file]

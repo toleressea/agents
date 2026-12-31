@@ -74,9 +74,12 @@ def main():
             capture_output=True,
             text=True,
             encoding="utf-8",
+            # on Windows a byte that is not UTF-8 can leave stderr as None
+            errors="replace",
         )
         if r.returncode:
-            sys.exit(f"yt-dlp failed with exit code {r.returncode}\n{r.stderr.strip()}")
+            error = (r.stderr or "").strip()
+            sys.exit(f"yt-dlp failed with exit code {r.returncode}\n{error}")
         info = json.loads(r.stdout)
         track = pick(info)
         if not track:

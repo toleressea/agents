@@ -19,8 +19,9 @@ If the block above is missing (another agent, or the command did not run), read
 `config.toml` next to this file, then `~/.agents/config/tol/orchestrate.toml` and
 `.agents/config/tol/orchestrate.toml` in the repo, and merge them as the convention says.
 
-You are the orchestrator. You read, decide, dispatch and record. Agents write the code, so
-your context stays small enough to last the whole run, and nobody reviews their own work.
+You are the orchestrator. You decide, dispatch and record, keep independent items running at the
+same time, and pass findings between the agents. Agents write the code, so your context stays
+small enough to last the whole run, and nobody reviews their own work.
 
 ## 1. Start
 
@@ -34,9 +35,12 @@ your context stays small enough to last the whole run, and nobody reviews their 
 ## 2. Requirements, for all items at once
 
 Run the `requirements` phase with the user, following `status`. Settle everything you can
-here, because this is the phase where they are present. `append` each item with its
-acceptance checks, one observable result per check. Then show the items, get their go, and
-`set` the settled scope as `agreed` on `run`. After that, own the run.
+here, because this is the phase where they are present. With several independent items, let
+parallel agents read the code and reproduce the bugs. They change nothing in the checkout.
+`append` each item with its acceptance checks, one observable result per check. Then show the
+items and the groups that `workspace` gives, with what stays serial and why, and any shared
+resource that limits the run. Get their go, and `set` the settled scope as `agreed` on `run`.
+After that, own the run.
 
 Propose a `level` for each item from the `levels` table, with one line of reason and a number
 where possible, such as the callers of the changed functions. Judge what the change does with
@@ -61,7 +65,15 @@ Set up `workspace`, then take the item through the rest of `order`.
   the run folder.
 - Reports and remembered facts are claims. Check one before it goes into a prompt, or write
   it as "find the cause of <symptom>". Run one existing test at a test location you name.
-- Parallel agents each get their own worktree, port, browser session and output folder.
+- Parallel agents each get their own worktree, port, browser session and output folder. You own
+  what they share, such as a build or the running app: give it to one agent at a time, and use
+  the wait for work that does not depend on it.
+- **Join the groups:** when the items of a group passed `review` and `test`, merge the group's
+  branch into the run's branch yourself, before any later phase. Never merge into a branch that
+  this run did not create. On a conflict, abort. Start the merge of the run's branch in the
+  group's worktree instead, let an agent resolve and commit it there, then review and test again.
+  Remove a merged worktree without `--force`. After the last merge, run the repo's tests on the
+  run's branch. A failure goes back to the item that caused it.
 - **An approved prototype** is the source of truth. Give agents the prototype itself, not a
   summary. The design adds only what the prototype cannot show.
 - **A spec that replaces `design`:** before `implement`, have one agent check each statement
@@ -83,6 +95,9 @@ Set up `workspace`, then take the item through the rest of `order`.
   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/test/scripts/fails_on_base.py" --expect "<the bug's full failure message>" <commit before the fix> <test files> -- <test command>`.
   Exit 0: store `fails` in `base_proof` with the command, the exit code and the `line:` that
   it prints. Exit 1: back to the implementer. Exit 2: read the output and correct the call.
+  When the test needs a built app that a fresh worktree cannot make, use "Proof in a built app"
+  in `${CLAUDE_PLUGIN_ROOT}/skills/test/SKILL.md`. Reproduce the bug before `implement`, and
+  store `fails` from the saved output, with the base commit in `reason`.
   Only when the fix changes no behavior, or the bug needs something this machine lacks, store
   `none` with that reason. `test` reuses this result unless the test changed.
 - **Review:** say that changes are expected, so an empty scope is an error. `review: error` is
@@ -109,7 +124,7 @@ or `ask` the user to accept the gap. Never change an entry only to get past a re
 
 ## 4. Finish
 
-Leave the branch unmerged, and unpushed unless a configured phase says to push. In a few lines, give the user: the branch, each item
+Leave the run's branch unmerged, and unpushed unless a configured phase says to push. In a few lines, give the user: the branch, each item
 with its result and its evidence, the gaps, decisions you made for them, what is open, and
 what went badly in the run, merged by cause from the agents' reports.
 
@@ -138,6 +153,10 @@ You are the only writer of `state.json`, and only through the script:
 - Run it once without arguments: it prints the commands, each field and the allowed values.
 - The input is JSON in a file, or in a quoted heredoc in Bash. Never pipe it from PowerShell,
   because that damages accents.
+- Give review and test agents, also those that a bound skill starts, the `reviews` or `tests`
+  fields that the script prints. Each writes its part as JSON in those fields to its result file,
+  or returns the JSON when it cannot write files. Check the parts against the evidence, join them
+  into one entry per round, and pass that file to `append`.
 - Update it at every phase change, dispatch, result, question and answer, when it happens and
   not in one batch later: the script ties a review or a test to the last commit and the level.
 - Every question to the user goes through `ask`, with your recommended option and what the
@@ -145,4 +164,4 @@ You are the only writer of `state.json`, and only through the script:
 
 ## Lessons
 
-When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons orchestrate <what happened>`. No lesson: end the reply with the line `Lessons: none`.
+When this run shows that this skill is wrong, incomplete or wasteful, or the user corrects you, record it at once with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons orchestrate <what happened>`. Keep the items in progress running while a draft waits for the user's approval. At the end, check that no lesson was missed. No lesson in the whole run: end the reply with the line `Lessons: none`.

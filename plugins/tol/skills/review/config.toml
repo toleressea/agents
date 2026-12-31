@@ -8,12 +8,16 @@ extensible = ["lenses"]
 # is the user's choice
 protected = ["lenses.correctness", "fix"]
 
-# true: one subagent per lens, run at once. false: lenses run in order, inline.
+# true: subagents for the lenses, run at once. false: lenses run in order, inline.
 parallel = true
 
 # with parallel = true, a diff with fewer changed lines than this still runs inline.
 # 0: always use subagents.
 inline_below = 50
+
+# with parallel = true, a diff with at least this many changed lines gets two correctness agents.
+# 0: always one.
+two_correctness_from = 1000
 
 # off: report only. ask: offer fixes, apply after approval. apply: fix confirmed findings.
 fix = "ask"

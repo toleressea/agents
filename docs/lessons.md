@@ -11,10 +11,10 @@ draft. You may write yes, ok, please or sure before it. Any other word or a ques
 line refuses it, and your last message with the code decides. The script looks for the message in the
 session's transcript, so an answer in a question dialog does not count.
 
-When a session used a `tol` skill and no lessons check followed, a hook asks the agent for it at the end
-of a turn. The agent then drafts a lesson, or replies `Lessons: none` or `Lessons: later` for a run that
-goes on. After `later` the hook asks again, at most every 30 minutes. It cannot ask when you close the
-session first.
+When a session used a `tol` skill and no lesson was drafted since, a hook adds one reminder to your next
+message, once per use of a skill. The agent drafts a lesson when there is one, and says nothing when
+there is none. The hook never starts a turn of its own, so it cannot remind when you send no further
+message.
 
 The replacement is a safety net, not a scanner. It knows common secret formats, but only the names of
 people and projects that you list in `private_names`. It cannot prove that you read the text, so read it

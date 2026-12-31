@@ -135,4 +135,4 @@ The `allowed-tools` grant covers only the turn that loads this skill. Later wake
 
 ## Lessons
 
-When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons usage-loop <what happened>`. No lesson: end the reply with the line `Lessons: none`.
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons usage-loop <what happened>`. No lesson: say nothing about it.

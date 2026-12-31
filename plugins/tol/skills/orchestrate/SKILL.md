@@ -164,4 +164,4 @@ You are the only writer of `state.json`, and only through the script:
 
 ## Lessons
 
-When this run shows that this skill is wrong, incomplete or wasteful, or the user corrects you, record it at once with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons orchestrate <what happened>`. Keep the items in progress running while a draft waits for the user's approval. At the end, check that no lesson was missed. No lesson in the whole run: end the reply with the line `Lessons: none`.
+When this run shows that this skill is wrong, incomplete or wasteful, or the user corrects you, record it at once with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons orchestrate <what happened>`. Keep the items in progress running while a draft waits for the user's approval. At the end, check that no lesson was missed, and give the number of filed lessons with their links. No lesson: say nothing about it.

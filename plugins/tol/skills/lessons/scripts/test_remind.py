@@ -38,37 +38,42 @@ def asked(minutes_ago):
     return entry("attachment", "", minutes_ago, attachment={"content": [text]})
 
 
-TYPED, CALLED = typed("tol:review"), tool("Skill", skill="tol:test")
+TYPED, CALLED, REPLY = (
+    typed("tol:review"),
+    tool("Skill", skill="tol:test"),
+    said("Done."),
+)
 CASES = [
-    ("no skill", [said("done")], "", []),
-    ("a typed skill", [TYPED, said("done")], "", ["review"]),
-    ("a called skill", [CALLED], "", ["test"]),
-    ("two skills, one twice", [TYPED, CALLED, TYPED], "", ["review", "test"]),
-    ("another plugin", [typed("other:review"), tool("Skill", skill="review")], "", []),
-    ("only the lessons skill", [typed("tol:lessons")], "", []),
-    ("closed in the last reply", [TYPED], "Done.\n\nLessons: none", []),
-    ("closed in bold", [TYPED], "**Lessons:** none", []),
-    ("only described", [TYPED], "Lessons: the skill assumes a main branch. Say the word.", ["review"]),
-    ("recorded earlier", [TYPED], "Lessons: already recorded in #3", []),
-    ("closed before", [TYPED, said("x\nLessons: none"), said("more")], "", []),
-    ("closed by a draft", [TYPED, tool("Bash", command='python3 "a/file_lesson.py" draft x')], "", []),
-    ("only a test of the script", [TYPED, tool("Bash", command="pytest test_file_lesson.py")], "", ["review"]),
-    ("later stays open", [TYPED, said("Lessons: later")], "", ["review"]),
-    ("a use after the answer", [TYPED, said("Lessons: none"), CALLED], "", ["test"]),
-    ("asked a moment ago", [TYPED, asked(5), said("Lessons: later")], "", []),
-    ("asked long ago", [TYPED, asked(45), said("Lessons: later")], "", ["review"]),
-    ("a new use after an answer to the question", [TYPED, asked(5), said("Lessons: none"), CALLED], "", ["test"]),
-    ("a quoted command", [entry("user", "why does <command-name>/tol:review</command-name> fail")], "", []),
-    ("a summary", [entry("user", "<command-message>x</command-message><command-name>/tol:review", isCompactSummary=True)], "", []),
-    ("a subagent", [entry("assistant", [{"type": "tool_use", "name": "Skill", "input": {"skill": "tol:test"}}], isSidechain=True)], "", []),
+    ("no skill", [REPLY], []),
+    ("a typed skill", [TYPED, REPLY], ["review"]),
+    ("a called skill", [CALLED, REPLY], ["test"]),
+    ("two skills, one twice", [TYPED, CALLED, TYPED, REPLY], ["review", "test"]),
+    ("another plugin", [typed("other:review"), tool("Skill", skill="review"), REPLY], []),
+    ("only the lessons skill", [typed("tol:lessons"), REPLY], []),
+    ("typed just now, no reply yet", [TYPED], []),
+    ("the old closing line has no meaning", [TYPED, said("Done.\n\nLessons: none")], ["review"]),
+    ("the old closing line in bold", [TYPED, said("**Lessons:** none")], ["review"]),
+    ("only described", [TYPED, said("Lessons: the skill assumes a main branch. Say the word.")], ["review"]),
+    ("the old line for a recorded lesson", [TYPED, said("Lessons: already recorded in #3")], ["review"]),
+    ("the old closing line, then more", [TYPED, said("x\nLessons: none"), said("more")], ["review"]),
+    ("closed by a draft", [TYPED, tool("Bash", command='python3 "a/file_lesson.py" draft x'), REPLY], []),
+    ("only a test of the script", [TYPED, tool("Bash", command="pytest test_file_lesson.py"), REPLY], ["review"]),
+    ("the old later line", [TYPED, said("Lessons: later")], ["review"]),
+    ("a use after a draft", [TYPED, tool("Bash", command="file_lesson.py draft x"), CALLED, REPLY], ["test"]),
+    ("asked a moment ago", [TYPED, REPLY, asked(5), REPLY], []),
+    ("asked long ago", [TYPED, REPLY, asked(45), REPLY], []),
+    ("a new use after the reminder", [TYPED, REPLY, asked(5), CALLED, REPLY], ["test"]),
+    ("a quoted command", [entry("user", "why does <command-name>/tol:review</command-name> fail"), REPLY], []),
+    ("a summary", [entry("user", "<command-message>x</command-message><command-name>/tol:review", isCompactSummary=True), REPLY], []),
+    ("a subagent", [entry("assistant", [{"type": "tool_use", "name": "Skill", "input": {"skill": "tol:test"}}], isSidechain=True), REPLY], []),
 ]  # fmt: skip
 
 
 class RemindTest(unittest.TestCase):
     def test_who_is_asked(self):
-        for name, lines, reply, expected in CASES:
+        for name, lines, expected in CASES:
             with self.subTest(name):
-                self.assertEqual(expected, remind.to_ask(lines, reply, NOW))
+                self.assertEqual(expected, remind.to_ask(lines))
 
     def run_hook(self, lines, env=None, **payload):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,8 +87,9 @@ class RemindTest(unittest.TestCase):
             )  # fmt: skip
 
     def test_the_hook_asks_with_the_name_and_its_mark(self):
-        out = json.loads(self.run_hook([TYPED]).stdout)["hookSpecificOutput"]
-        self.assertEqual("Stop", out["hookEventName"])
+        done = self.run_hook([TYPED, REPLY])
+        out = json.loads(done.stdout)["hookSpecificOutput"]
+        self.assertEqual("UserPromptSubmit", out["hookEventName"])
         self.assertIn("tol:review", out["additionalContext"])
         self.assertIn(remind.MARK, out["additionalContext"])
 
@@ -91,15 +97,22 @@ class RemindTest(unittest.TestCase):
         import os
 
         for name, more in {
-            "already asked in this stop": {"stop_hook_active": True},
-            "an agent still works": {"background_tasks": [{"type": "subagent"}]},
             "inside the daily run": {"env": os.environ | {"TOL_LESSONS_RUN": "1"}},
             "broken input": {"raw": "{oops"},
         }.items():
             with self.subTest(name):
-                done = self.run_hook([TYPED], **more)
+                done = self.run_hook([TYPED, REPLY], **more)
                 self.assertEqual((0, ""), (done.returncode, done.stdout))
 
-    def test_a_dev_server_does_not_silence_it(self):
-        done = self.run_hook([TYPED], background_tasks=[{"type": "shell"}])
-        self.assertIn("tol:review", done.stdout)
+    def test_a_running_agent_or_server_does_not_silence_it(self):
+        # the reminder starts no turn, so it cannot end or disturb a wait
+        for kind in ("subagent", "shell"):
+            with self.subTest(kind):
+                done = self.run_hook([TYPED, REPLY], background_tasks=[{"type": kind}])
+                self.assertIn("tol:review", done.stdout)
+
+    def test_it_never_starts_a_turn(self):
+        hooks = Path(remind.__file__).parents[3] / "hooks" / "hooks.json"
+        config = json.loads(hooks.read_text(encoding="utf-8"))["hooks"]
+        self.assertNotIn("remind.py", json.dumps(config.get("Stop", [])))
+        self.assertIn("remind.py", json.dumps(config["UserPromptSubmit"]))

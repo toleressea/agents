@@ -88,4 +88,4 @@ Read `references/edit-toml.md` (all settings) and `references/lessons.md` (what 
 
 ## Lessons
 
-When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons fan-edit <what happened>`. No lesson: end the reply with the line `Lessons: none`.
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons fan-edit <what happened>`. No lesson: say nothing about it.

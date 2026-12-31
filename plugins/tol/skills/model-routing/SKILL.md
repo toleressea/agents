@@ -47,6 +47,6 @@ Append one line to `~/.agents/model-routing.log`: `<date> <what changed, or "no 
 
 ## Lessons
 
-When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons model-routing <what happened>`. No lesson: end the reply with the line `Lessons: none`.
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons model-routing <what happened>`. No lesson: say nothing about it.
 
 🤖 Generated with stochastic optimism by clankers 🤖

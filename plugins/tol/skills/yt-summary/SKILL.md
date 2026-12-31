@@ -65,6 +65,6 @@ A video that is too long for one screen still gets one page by default. Choose h
 
 ## Lessons
 
-When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons yt-summary <what happened>`. No lesson: end the reply with the line `Lessons: none`.
+When this run shows that this skill is wrong, incomplete or wasteful, record it at the end with the `tol:lessons` skill (`lessons` when installed without the plugin): `lessons yt-summary <what happened>`. No lesson: say nothing about it.
 
 🤖 Generated with stochastic optimism by clankers 🤖

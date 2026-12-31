@@ -1,27 +1,19 @@
-"""Stop hook: ask once for the lessons check of a tol skill that a session used.
+"""UserPromptSubmit hook: remind once of the lessons check of a tol skill that a session used.
 
-A check is closed by a lesson draft, or by a reply line `Lessons: none` or `Lessons: already ...`.
-A line that only describes a lesson does not count. Any error here lets the turn end.
+A Stop hook would force an extra reply, which is noise for the user and replaces the report of a
+delegated session. A lesson draft or the reminder itself closes the check. Any error lets the prompt through.
 """
 
 import json
 import os
 import re
 import sys
-from datetime import UTC, datetime, timedelta
 
-AGAIN = timedelta(minutes=30)
 MARK = "tol lessons check"
 USE = re.compile(
     r"^\s*<command-(?:message|name)>.*?<command-name>/?tol:([\w-]+)", re.DOTALL
 )
-ANSWER = re.compile(r"^\W*Lessons?:\W*(?:none|already)\b", re.MULTILINE | re.IGNORECASE)
 DRAFT = re.compile(r"file_lesson\.py[\"']?\s+draft\b")
-WORKERS = {"subagent", "workflow", "teammate"}
-
-
-def closes(text):
-    return bool(ANSWER.search(text))
 
 
 def events(entry):
@@ -30,7 +22,7 @@ def events(entry):
     content = message.get("content") or ""
     if entry.get("type") == "attachment" or entry.get("isMeta"):
         if MARK in json.dumps(entry):
-            yield "asked", ""
+            yield "closed", ""
     elif entry.get("type") == "user" and not entry.get("isCompactSummary"):
         blocks = content if isinstance(content, list) else [{"text": content}]
         for block in blocks:
@@ -38,8 +30,8 @@ def events(entry):
                 yield "used", found[1]
     elif entry.get("type") == "assistant" and isinstance(content, list):
         for block in content:
-            if block.get("type") == "text" and closes(block["text"]):
-                yield "closed", ""
+            if block.get("type") == "text":
+                yield "replied", ""
             elif block.get("type") == "tool_use":
                 call = block.get("input") or {}
                 skill = str(call.get("skill") or "")
@@ -49,52 +41,44 @@ def events(entry):
                     yield "closed", ""
 
 
-def to_ask(lines, last_reply, now):
-    """The names of the skills with an open check. Empty when it is not time to ask."""
-    skills, asked = [], None
+def to_ask(lines):
+    """The names of the skills to remind of: used, answered with a reply, and not closed."""
+    used, ready = [], []
     for line in lines:
         # most of a long transcript is other work: parse only what can matter
-        if not any(s in line for s in ("tol:", "Lessons:", "file_lesson.py", MARK)):
+        if not any(s in line for s in ("tol:", "file_lesson.py", MARK)) and (
+            not used or '"assistant"' not in line
+        ):
             continue
         entry = json.loads(line)
         if entry.get("isSidechain"):
             continue
         for kind, name in events(entry):
             if kind == "closed":
-                skills, asked = [], None
-            elif kind == "asked":
-                asked = datetime.fromisoformat(entry["timestamp"])
-            elif name != "lessons" and name not in skills:
-                skills.append(name)
-    if closes(last_reply) or (asked and now - asked < AGAIN):
-        return []
-    return skills
+                used, ready = [], []
+            elif kind == "replied":
+                ready += [s for s in used if s not in ready]
+                used = []
+            elif name != "lessons" and name not in used:
+                used.append(name)
+    return ready
 
 
 def main():
     payload = json.load(sys.stdin)
-    if os.environ.get("TOL_LESSONS_RUN") or payload.get("stop_hook_active"):
-        return
-    # the turn goes on when these finish
-    if any(t.get("type") in WORKERS for t in payload.get("background_tasks") or []):
+    if os.environ.get("TOL_LESSONS_RUN"):
         return
     with open(payload["transcript_path"], encoding="utf-8") as lines:
-        skills = to_ask(
-            lines,
-            payload.get("last_assistant_message") or "",
-            datetime.now(UTC),
-        )
+        skills = to_ask(lines)
     if skills:
         names = ", ".join(f"tol:{s}" for s in skills)
         text = (
-            f"{MARK}: this session used {names}, and the Lessons step at the end of each is "
-            "still open. A lesson is a wrong or missing instruction, a wasted step, a tool "
-            "failure with a workaround, or a correction by the user. With a lesson, the step "
-            "goes through the tol:lessons skill. Without one, the reply is only the line "
-            "`Lessons: none`, or `Lessons: already recorded in #<issue>`. While the work of the skill goes on, it is only the line "
-            "`Lessons: later`. The user has already seen the last reply, so it is not repeated."
+            f"{MARK}: this session used {names}. A lesson is a wrong or missing instruction, a "
+            "wasted step, a tool failure with a workaround, or a correction by the user. Record "
+            "one with the tol:lessons skill, after the work the user asked for. Without one, "
+            "do not mention lessons or this reminder in the reply."
         )
-        out = {"hookEventName": "Stop", "additionalContext": text}
+        out = {"hookEventName": "UserPromptSubmit", "additionalContext": text}
         print(json.dumps({"hookSpecificOutput": out}))
 
 

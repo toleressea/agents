@@ -12,4 +12,4 @@ Remove every temporary debug log tagged with the marker.
 4. Run the search again. No tagged log call, throttle field or helper may be left.
 5. Report the files changed and the number of lines removed.
 
-When this run shows that this command is wrong, incomplete or wasteful, record it with the `tol:lessons` skill: `lessons temp-log-remove <what happened>`. No lesson: end the reply with the line `Lessons: none`.
+When this run shows that this command is wrong, incomplete or wasteful, record it with the `tol:lessons` skill: `lessons temp-log-remove <what happened>`. No lesson: say nothing about it.

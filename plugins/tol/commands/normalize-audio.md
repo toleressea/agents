@@ -14,4 +14,4 @@ Peak-normalize every audio file in an input folder into an output folder with FF
    - **Move** the source into `<input folder>/completed/` only after the output file exists.
 4. Report each file with its gain, and any errors.
 
-When this run shows that this command is wrong, incomplete or wasteful, record it with the `tol:lessons` skill: `lessons normalize-audio <what happened>`. No lesson: end the reply with the line `Lessons: none`.
+When this run shows that this command is wrong, incomplete or wasteful, record it with the `tol:lessons` skill: `lessons normalize-audio <what happened>`. No lesson: say nothing about it.

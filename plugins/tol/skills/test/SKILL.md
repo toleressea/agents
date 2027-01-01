@@ -22,6 +22,9 @@ If the block above is missing (another agent, or the command did not run), read
 
 1. **Target.** What to test: the arguments, else the uncommitted changes plus commits not on the default
    branch. For a bug: a reproduction that fails before a fix and passes after.
+   When a person can see, hear or feel the bug, save a recording or screenshots while you reproduce it,
+   before the first fix: a typical case and the worst one, with their measured values and the commit, in the
+   caller's run folder, else the temp folder. When recording costs time, measure in separate runs without it.
 2. **Checks.** Before you run any test, probe or helper, write the list of checks to a file in the temp
    folder, with a command of its own: a check written after the output copies the output. One check per
    thing that must be true, one for each entry point of a feature, and one for each class of input or error.
@@ -34,8 +37,9 @@ If the block above is missing (another agent, or the command did not run), read
      missing, create it, or mark the check `not_verified`, never `failed`.
 3. **Stages.** Run each stage in `order` that is still in the config, with the checks it can answer.
    - Run it inline, unless it is bound to a skill: then pass that skill the target, checks and instructions.
-   - Before `smoke` and `e2e`, show that the build under test is newer than the last changed source file, or
-     build again. When possible, also show something only the new code does.
+   - Before any stage that runs compiled code, `unit` and `integration` included, show that the exact library
+     or program that the stage loads is newer than the last changed source file, or build it again. The
+     output of another build proves nothing. When possible, also show something only the new code does.
    - Record `pass`, `fail`, or `none-found`, the command or method, and evidence. Never mark a stage `pass`
      without output that shows it ran.
    - For a test stage, record the number of tests that ran and the line that shows it. Zero tests is

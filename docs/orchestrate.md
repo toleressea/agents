@@ -24,6 +24,9 @@ Items that do not touch the same files run at the same time, each group in its o
 see the groups before your go. To run all items one after another, set `workspace` in the config:
 `workspace = "one branch named orch/<run>, items one after another"`.
 
+When you leave a run alone, such as overnight, it offers to go on under
+[usage-loop](../plugins/tol/skills/usage-loop/SKILL.md), which pauses at your usage caps.
+
 It joins the groups on the run's own branch, `orch/<run>`. It never merges that branch. You do.
 
 ## Levels

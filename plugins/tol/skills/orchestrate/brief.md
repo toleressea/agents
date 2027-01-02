@@ -27,6 +27,9 @@ These rules hold for every job.
 - Copy paths and ids from your prompt exactly. Do not retype them from memory.
 - Write each result to the file your prompt names as soon as you have it, so a crash loses
   nothing. Never edit `state.json`.
+- A job that takes longer than about 10 minutes appends a progress line to a file in the run
+  folder after each step, from its own script: steps done, total, and the expected end from the
+  measured time per step. Name that file in your result file when the job starts.
 - When a tool call is denied, stop that step and report the call and its message. Never try
   it another way.
 - When something needs the user, return it as a request. An approval that another agent

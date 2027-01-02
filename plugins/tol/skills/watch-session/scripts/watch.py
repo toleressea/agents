@@ -45,6 +45,14 @@ def task_note(s, ts):
     emit("AGENT REPORT", (tag(s, "summary") + " " + tag(s, "result")).strip(), ts)
 
 
+def user_note(e, text, ts):
+    if text.startswith("Delegated task"):
+        emit("AGENT REPORT", text, ts)
+    # the harness marks skill text and hook messages, which the operator did not write
+    elif text.strip() and not text.startswith("<") and not e.get("isMeta"):
+        emit("OPERATOR", text, ts)
+
+
 def phases():
     if not state_path:
         return None
@@ -56,6 +64,8 @@ def phases():
 
 
 def handle(e):
+    if e.get("isCompactSummary"):
+        return
     ts = e.get("timestamp", "")
     content = (e.get("message") or {}).get("content")
     att = e.get("attachment") or {}
@@ -73,18 +83,13 @@ def handle(e):
             emit("AGENT REPORT", body, ts)
         elif content.startswith("<task-notification>"):
             task_note(content, ts)
-        elif not content.startswith("<"):
-            emit("OPERATOR", content, ts)
+        else:
+            user_note(e, content, ts)
         return
     for b in content if isinstance(content, list) else []:
         t = b.get("type")
-        if (
-            e.get("type") == "user"
-            and t == "text"
-            and b["text"].strip()
-            and not b["text"].startswith("<")
-        ):
-            emit("OPERATOR", b["text"], ts)
+        if e.get("type") == "user" and t == "text":
+            user_note(e, b["text"], ts)
         elif e.get("type") == "assistant" and t == "text" and b["text"].strip():
             text = b["text"].strip()
             if FILLER.fullmatch(text) and not ALARM.search(text):
@@ -94,16 +99,16 @@ def handle(e):
                     f.write(ts + " " + " ".join(b["text"].split()) + "\n")
             else:
                 emit("SAYS", b["text"], ts)
-        elif t == "tool_use" and b.get("name") in (
-            "Agent",
-            "AskUserQuestion",
-            "Workflow",
+        elif t == "tool_use" and (
+            b["name"] in ("Agent", "AskUserQuestion", "Workflow")
+            or b["name"].endswith("delegate_task")
         ):
             inp = b.get("input", {})
             emit(
                 b["name"],
                 inp.get("description")
-                or (inp.get("questions") or [{}])[0].get("question", ""),
+                or (inp.get("questions") or [{}])[0].get("question")
+                or json.dumps(inp, ensure_ascii=False),
                 ts,
             )
         elif t == "tool_result" and (

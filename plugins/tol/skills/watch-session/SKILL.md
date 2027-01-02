@@ -12,7 +12,7 @@ Watch a session the operator names, find what goes wrong or could go better, and
 
 Commands below use `python3`. On Windows, use `python`.
 
-1. Find the transcript: `~/.claude/projects/*/<session id>.jsonl` (a worktree session lives under its own project folder). Go on only when exactly one file matches; for none or several, tell the operator. Its agents' transcripts are in `<session id>/subagents/agent-<id>.jsonl` next to it.
+1. Find the transcript: `~/.claude/projects/*/<session id>.jsonl` (a worktree session lives under its own project folder). Go on only when exactly one file matches; for none or several, tell the operator. Its agents' transcripts are in `<session id>/subagents/agent-<id>.jsonl` next to it. Agents that a host app started (a tool named `...delegate_task`) have their own `<session id>.jsonl` in the same project folder instead.
 2. Catch up first, without loading the JSONL into context. This prints the task and the last 40 chat entries, cut short:
    ```bash
    python3 -I -c 'import json,sys
@@ -34,7 +34,7 @@ Commands below use `python3`. On Windows, use `python`.
 
 ## While it runs
 
-- **Verify before you report.** A session's status messages are its own view and can be stale or wrong. Check claims against the agent transcripts, `git log` / `git branch --contains`, the files, and live state. Read-only git only.
+- **Verify before you report.** A session's status messages are its own view and can be stale or wrong. Check claims against the agent transcripts, `git log` / `git branch --contains`, the files, and live state. Read-only git only. Read files by name, and never search a run folder or a home folder recursively. While the session measures performance on this machine, read only small files, and do heavier checks before or after the measurement.
 - **Record each finding at once** in `findings.json`, with the event's real time from the transcript, never an estimate. Say each new finding in chat in a sentence or two.
 - **Correct yourself in place.** When later evidence changes a finding, rewrite it on the page and say so, rather than adding a contradicting one.
 - Record good patterns too (positive findings), so a fix doesn't remove what works.

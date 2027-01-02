@@ -49,6 +49,12 @@ of the text. Take the higher level only when one of these is unknown after a loo
 or is really higher, never because two descriptions fit. The level sets the effort of every
 phase, also how many agents and rounds run. The go covers the levels too.
 
+When the user leaves the run alone, such as overnight, offer to run the rest under
+`tol:usage-loop` with its caps, because this skill does not watch the usage limits. Offer it in
+the summary before the go, or when they say later that they leave. A goal or similar prompt that
+you write for such a run has two valid ends: the work is done, or the user is back and a question
+to them is open. When the user returns, tell them once how to end the goal.
+
 In a headless run, save the state and end your turn with the open questions.
 
 ## 3. Run each item
@@ -68,6 +74,8 @@ Set up `workspace`, then take the item through the rest of `order`.
 - Parallel agents each get their own worktree, port, browser session and output folder. You own
   what they share, such as a build or the running app: give it to one agent at a time, and use
   the wait for work that does not depend on it.
+- **Long jobs:** when the user asks for the status, read the progress file that the agent's result
+  file names. Queue a message to an agent that waits for a job: it has no running turn to steer.
 - **Join the groups:** when the items of a group passed `review` and `test`, merge the group's
   branch into the run's branch yourself, before any later phase. Never merge into a branch that
   this run did not create. On a conflict, abort. Start the merge of the run's branch in the
